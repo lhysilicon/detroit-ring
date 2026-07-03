@@ -47,14 +47,20 @@ another app. The ring holds green for a few minutes and then settles into a dim 
   and stays clamped on-screen.
 - A done notification fires only after real work finishes (at least 15s of actual work, waiting
   time excluded), so short prompts don't spam you.
+- **Background tasks can't fake a finish.** If Claude kicked off a shell that's still running — a
+  build, a test suite, a deploy — the ring stays blue until that shell actually exits, even after
+  the conversation turn ends. The done green (and its notification) only land when the work is
+  really over. Corollary: a long-lived dev server Claude started keeps the ring honestly "working"
+  until you stop it.
 - Runs as an `LSUIElement` agent: no Dock icon, no menu-bar item, no window chrome. The capsule
   hides itself when no session is live; an open-but-idle session keeps a dim ring.
 - The ring is drawn analytically with no random jitter, so it's deterministic and stays crisp at
   any size.
 - Eleven hidden _Detroit_ easter eggs that drift across the ring now and then while it works (see
   below). Off with a right-click if you'd rather not.
-- Driven entirely by Claude Code's hooks. No API polling, no network, no API keys; the app just
-  watches a small folder of state files the hooks write.
+- Driven by Claude Code's hooks plus one local process check. No network, no API keys, no
+  privileges: the app watches a small folder of state files the hooks write, and each UI tick it
+  takes one snapshot of local process metadata to see whether a Claude-spawned shell is still alive.
 - Reversible: three install scripts, three matching uninstall steps, nothing it can't undo.
 
 ## The five states
@@ -124,6 +130,9 @@ python3 apply_hooks.py --apply    # applies it, backing up the original first
 
 Open a new Claude Code session and the ring shows up.
 
+Exact state semantics, timings, the background-shell probe, and troubleshooting live in the
+**[manual](docs/MANUAL.md)**.
+
 It's an ad-hoc signed local build, so the first launch may need a right-click → **Open**, or
 **System Settings → Privacy & Security → Open Anyway**.
 
@@ -153,7 +162,16 @@ byte-for-byte identical to the live one, which is how the visuals get unit-teste
 Headless `claude -p` calls (pipelines, automation) are detected and skipped, so only the
 interactive sessions you're actually watching get a ring.
 
-It's about 2k lines of Swift plus the Python emitter, system frameworks only, no third-party
+Hooks alone can't tell when a *background* task ends — Claude Code sends its turn-end event even
+while a shell it spawned is still running. So the app cross-checks the process table: one
+`sysctl` snapshot per UI tick, matching only direct children of a live session that carry Claude
+Code's shell-wrapper fingerprint in their command line (never environment blocks). While such a
+shell is alive, a "done"/"idle" state is displayed as working; waiting and error are never
+overridden — if Claude needs you, that always wins. The check reads local process metadata and
+inspects command lines only for your own sessions' direct children; nothing else is examined,
+and no extra permissions are needed.
+
+It's about 2.4k lines of Swift plus the Python emitter, system frameworks only, no third-party
 dependencies and nothing talking to the network.
 
 ## Configuration
@@ -162,7 +180,7 @@ Right-click the ring:
 
 - **Hide all terminal windows** / **Show all terminal windows**
 - **Easter eggs** — turn the ambient effects on or off
-- **Preview an easter egg** — fire one right now
+- **Preview an Easter egg** — fire one right now
 - **Reset position** — move the capsule back to the top-right
 - **Quit**
 

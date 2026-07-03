@@ -51,15 +51,6 @@ def _atomic_write(path, data):
             pass
 
 
-def _read_state(path):
-    try:
-        with open(path) as f:
-            o = json.load(f)
-        return o.get("state"), o.get("cwd", ""), float(o.get("ts", 0) or 0)
-    except Exception:
-        return None, "", 0.0
-
-
 def _read_full(path):
     """The whole prev session dict (or {} on any error) — used to carry an attention episode
     (waiting/error) forward onto later `working` writes so the app never misses the amber/red blip."""
@@ -91,10 +82,89 @@ def _working_extra(prev, now, carry=ATTN_CARRY):
     return extra
 
 
-def _end_is_abandon(reason, is_interrupt):
-    """True when a SessionEnd is an explicit user abandon (so NO green ✅ 'done' should be surfaced for
-    the in-flight work): an Esc interrupt, a /clear, or Ctrl-C at the prompt. Pure."""
-    return bool(is_interrupt) or reason in ("clear", "prompt_input_exit")
+def _error_should_show(tool_name, is_interrupt):
+    """True → paint the red distress ring for a PostToolUseFailure; False → suppress it. Pure.
+
+    PostToolUseFailure is matcher-less and fires on ANY non-zero tool exit (verified: CC docs +
+    a live emit.log showing 30 working→error→working blips). For the shell tools that is
+    overwhelmingly a BENIGN mechanic — `grep` no-match (exit 1), `test`/`[ ]` false, `diff
+    --exit-code`, `git diff --quiet` — NOT a session error, so flashing red is a constant false
+    alarm (the reported "other states go wrong too"). The ring is a working/waiting/done cue, not a
+    command-exit-code display (Claude reports real failures in its text), and the payload carries
+    NO exit_code to tell benign from real — so suppress red for the shell tools. An unknown/empty
+    tool_name (older CC, or an odd invocation) also errs toward NO red — matching the user's
+    expressed preference for a quiet ring. Red still fires for a genuine NON-shell tool
+    infrastructure failure (a real Edit/MCP/Read tool error). An Esc interrupt is never an error."""
+    if is_interrupt:
+        return False
+    SHELL_TOOLS = ("Bash", "BashOutput", "KillShell", "KillBash")
+    return bool(tool_name) and tool_name not in SHELL_TOOLS
+
+
+def _waiting_shows_amber(notif_type, message):
+    """True → paint the amber "needs you" ring for a Notification; False → ignore it. Pure.
+
+    Amber must mean the human is genuinely BLOCKED (a permission / elicitation prompt to act on),
+    never the idle "waiting for your input" nudge that lands right after a turn (which would clobber
+    a just-written done). Decide by CC's own notification_type when present (authoritative, verified
+    against the 2.1.x taxonomy), falling back to message keywords ONLY for an empty/unknown type
+    (older CC). Known non-blocking types (idle nudge, auth ok, task/os notifications, elicitation
+    acks) never go amber even if their message coincidentally carries a keyword."""
+    BLOCKING = ("permission_prompt", "worker_permission_prompt", "chrome_permission_prompt",
+                "elicitation_dialog", "elicitation_url_dialog")
+    NON_BLOCKING = ("idle_prompt", "auth_success", "task_notification", "os_notification",
+                    "elicitation_complete", "elicitation_response")
+    if notif_type in BLOCKING:
+        return True
+    if notif_type in NON_BLOCKING:
+        return False
+    m = (message or "").lower()
+    return any(k in m for k in ("permission", "approve", "approval", "needs your", "wants to", "allow"))
+
+
+# ---- pure ps-output parsers (no subprocess; the IO wrappers below are thin shells around these) ----
+# Extracted so the tty/headless-detection logic — the exact area that caused three consecutive "extra ring"
+# regressions (v10, v10.3, v10.4) — is table-testable against fixture `ps` output (tools/test_emit.py).
+
+def _normalize_tty(ps_stdout):
+    """Pure: `ps -o tty=` stdout → '/dev/<tty>', or '' when there is no controlling tty ('', '??', '?').
+    Mirrors how the shell reports a tty: bare names ('s001', 'ttys001') get '/dev/' prepended; an absolute
+    '/dev/...' is kept as-is."""
+    s = (ps_stdout or "").strip()
+    if not s or s in ("??", "?"):
+        return ""
+    return s if s.startswith("/dev/") else "/dev/" + s
+
+
+def _ctty_absent_from(returncode, ps_stdout):
+    """Pure: ps returncode + `ps -o tty=` stdout → True ONLY when `ps` actually RAN (rc 0) and DEFINITIVELY
+    reported no controlling tty. A non-zero rc (ps failed/timed out) returns False so a transient failure is
+    never cached as "headless" (which would permanently suppress a real interactive session)."""
+    return returncode == 0 and (ps_stdout or "").strip() in ("", "??", "?")
+
+
+def _ancestor_has_claude(ps_stdout, start_pid, max_depth=24):
+    """Pure: given `ps -axo pid=,ppid=,comm=` stdout, walk UP from start_pid's PARENT (skip start_pid itself)
+    and return True if any ancestor's comm basename == 'claude' (a nested/headless `claude -p` spawned from
+    inside another claude session). Bounded walk with a cycle guard. Malformed lines are skipped; any failure
+    upstream yields '' stdout → no claude ancestor found → False (errs toward showing the ring)."""
+    parent, comm = {}, {}
+    for line in (ps_stdout or "").splitlines():
+        p = line.split(None, 2)
+        if len(p) < 2 or not p[0].isdigit() or not p[1].isdigit():
+            continue
+        pid = int(p[0]); parent[pid] = int(p[1])
+        comm[pid] = os.path.basename(p[2]) if len(p) > 2 else ""
+    cur = parent.get(start_pid, 0)   # start at the PARENT of start_pid (skip self)
+    seen = set()
+    for _ in range(max_depth):
+        if cur <= 1 or cur in seen:
+            break
+        seen.add(cur)
+        if comm.get(cur, "") == "claude":
+            return True
+        cur = parent.get(cur, 0)
+    return False
 
 
 def _focus_meta(path):
@@ -116,9 +186,7 @@ def _focus_meta(path):
         import subprocess
         r = subprocess.run(["ps", "-o", "tty=", "-p", str(os.getppid())],
                            capture_output=True, text=True, timeout=2)
-        s = r.stdout.strip()
-        if s and s not in ("??", "?"):
-            tty = s if s.startswith("/dev/") else "/dev/" + s
+        tty = _normalize_tty(r.stdout)
     except Exception:
         pass
     return term, tty
@@ -135,22 +203,7 @@ def _has_claude_ancestor():
     try:
         import subprocess
         r = subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True, text=True, timeout=3)
-        parent, comm = {}, {}
-        for line in r.stdout.splitlines():
-            p = line.split(None, 2)
-            if len(p) < 2 or not p[0].isdigit() or not p[1].isdigit():
-                continue
-            pid = int(p[0]); parent[pid] = int(p[1])
-            comm[pid] = os.path.basename(p[2]) if len(p) > 2 else ""
-        cur = parent.get(os.getppid(), 0)   # start at the PARENT of this session's claude (skip self)
-        seen = set()
-        for _ in range(24):
-            if cur <= 1 or cur in seen:
-                break
-            seen.add(cur)
-            if comm.get(cur, "") == "claude":
-                return True
-            cur = parent.get(cur, 0)
+        return _ancestor_has_claude(r.stdout, os.getppid())
     except Exception:
         pass
     return False
@@ -165,7 +218,7 @@ def _ctty_known_absent():
         import subprocess
         r = subprocess.run(["ps", "-o", "tty=", "-p", str(os.getppid())],
                            capture_output=True, text=True, timeout=2)
-        return r.returncode == 0 and r.stdout.strip() in ("", "??", "?")
+        return _ctty_absent_from(r.returncode, r.stdout)
     except Exception:
         return False
 
@@ -179,7 +232,7 @@ def main():
     message = ""
     is_interrupt = False
     notif_type = ""
-    reason = ""
+    tool_name = ""
     try:
         raw = sys.stdin.read()
         if raw.strip():
@@ -192,10 +245,10 @@ def main():
             # we fall back to message keywords). Values seen in CC 2.1.183: idle_prompt / permission_prompt /
             # permission_request / worker_permission_prompt / elicitation.
             notif_type = str(payload.get("notification_type") or payload.get("notificationType") or "")
-            # SessionEnd reason — CC sends one of {clear, logout, prompt_input_exit, other}. Used so an
-            # explicitly-abandoned turn (/clear, Ctrl-C at the prompt, Esc interrupt) does NOT surface a
-            # green ✅ "completed" the way a genuine finish would.
-            reason = str(payload.get("reason") or "")
+            # Failing tool's name (PostToolUseFailure) — lets the error branch tell a benign shell
+            # non-zero exit (Bash grep/test/diff) from a genuine non-shell tool failure. No exit_code
+            # field exists in the payload, so tool_name is the only available signal.
+            tool_name = str(payload.get("tool_name") or payload.get("toolName") or "")
     except Exception:
         pass
 
@@ -246,26 +299,19 @@ def main():
             os.unlink(marker)   # clear the headless cache for this (now ended) session
         except Exception:
             pass
-        # If the session ended while still working/waiting, surface a TERMINAL "done" so the app fires the
-        # ✅ completion ping + a final ring, instead of the work vanishing silently — BUT only when the end
-        # is NOT an explicit user abandon. A /clear, a Ctrl-C at the prompt (prompt_input_exit), or an Esc
-        # interrupt all leave the file at working/waiting yet did NOT complete anything; surfacing a green
-        # "✅ 完成" for thrown-away work is a lie. For those, just remove the ring. (reason taxonomy:
-        # clear / logout / prompt_input_exit / other.)
-        prev_state, prev_cwd, _ = _read_state(path)
-        abandoned = _end_is_abandon(reason, is_interrupt)
-        if prev_state in ("working", "waiting") and not abandoned:
-            term_program, tty = _focus_meta(path)
-            _atomic_write(path, json.dumps({
-                "state": "done", "ts": time.time(), "session_id": safe,
-                "cwd": cwd or prev_cwd, "final": True,
-                "cc_pid": os.getppid(), "term_program": term_program, "tty": tty,
-            }))
-        else:
-            try:
-                os.unlink(path)
-            except Exception:
-                pass
+        # A SessionEnd ALWAYS just removes the ring — it never fabricates a terminal green ✅ "done".
+        # Why: the `Stop` hook fires exactly ONCE per turn at TRUE end-of-turn (verified: CC docs), so a
+        # genuine completion has ALREADY surfaced green via that Stop→done. If a session is still
+        # `working`/`waiting` when SessionEnd arrives, it terminated MID-TURN — a crash, a closed terminal,
+        # a kill, /clear, logout, a `resume` pause, or a bypass-permissions toggle — NONE of which completed
+        # the work. The old code wrote state=done/final=True for every non-abandon reason, so `resume` /
+        # `bypass_permissions_disabled` / `logout` / `other` each flashed a false "✅ done" for interrupted
+        # work (the reported false-green). Dropping the ring is the honest read; the real completion's green
+        # + banner already fired on its own Stop.
+        try:
+            os.unlink(path)
+        except Exception:
+            pass
         return
 
     # Cached headless (a nested / no-tty `claude -p`): skip ALL work — no ring, and no ps / process-tree walk.
@@ -275,27 +321,11 @@ def main():
     # The Notification hook fires for BOTH genuine permission prompts AND the idle "waiting for your input"
     # nudge that lands right after a turn completes (which would clobber a just-written "done"). Decide via
     # CC's own `notification_type` when present (authoritative), else fall back to message keywords.
-    if event == "waiting":
-        # types that genuinely mean "the human needs to act" → amber. Verified against the CC 2.1.183 binary:
-        # worker_permission_prompt + elicitation_dialog/elicitation_url_dialog are the ACTUAL emitted types;
-        # permission_prompt is the documented (currently un-emitted) mainline value, kept for forward-compat.
-        # (Dropped bare "elicitation" and "permission_request": neither is ever emitted as a notification_type,
-        # so the old tuple matched elicitation prompts only by accidental "needs your" keyword luck.)
-        PERMISSION_TYPES = ("permission_prompt", "worker_permission_prompt", "elicitation_dialog", "elicitation_url_dialog")
-        if notif_type == "idle_prompt":
-            return                       # idle nudge — authoritatively NOT a "needs you"; never amber
-        elif notif_type in PERMISSION_TYPES:
-            pass                         # genuine permission / elicitation prompt → amber
-        else:
-            # unknown type (a future permission variant) OR no type field (older CC) → keyword fallback, the
-            # original behavior. A non-permission typed notification (auth_success, computer_use…) carries no
-            # permission keyword in its message, so it is correctly rejected here too.
-            m = message.lower()
-            if not any(k in m for k in ("permission", "approve", "approval", "needs your", "wants to", "allow")):
-                return  # idle nudge / non-action notification — do NOT overwrite done/working
+    if event == "waiting" and not _waiting_shows_amber(notif_type, message):
+        return  # idle nudge / non-blocking notification — do NOT overwrite done/working with amber
 
-    if event == "error" and is_interrupt:
-        return  # user-initiated tool interrupt (Esc) is not an error → don't flash the red ring
+    if event == "error" and not _error_should_show(tool_name, is_interrupt):
+        return  # Esc interrupt, or a benign shell non-zero exit → don't flash the red distress ring
 
     state = EVENT_STATE.get(event)
     if state is None:
@@ -304,7 +334,7 @@ def main():
     # Per-write extra fields the app uses for purely-visual timing decisions (see the pure helpers above).
     # The OLD anti-clobber here DISCARDED a `working` for 0.5-0.8s after a waiting/error so the app's 0.4s
     # poll could sample it — but on a turn with no follow-up tool the discarded working had no replacement,
-    # so the ring stuck amber until the next Stop ("状态没及时回蓝"). Now we never discard: we TAG instead.
+    # so the ring stuck amber until the next Stop (the "state didn't return to blue promptly" complaint). Now we never discard: we TAG instead.
     extra = {}
     if event == "working":
         extra = _working_extra(_read_full(path), time.time())

@@ -6,7 +6,16 @@ import AppKit
 if CommandLine.arguments.contains("--probe") {
     let now = Date().timeIntervalSince1970
     let all = Aggregator.readAll(now: now, cleanup: false)   // read-only probe: never mutate session files
-    print("sessions=\(all.count): " + all.map { "\($0.project):\($0.state.rawValue)" }.joined(separator: ", "))
+    // raw file state, +sh when a live Bash-tool shell was detected, →disp = the honest-state override + the
+    // stateless display() verdict (reducer timing — doneGrace/attn-dwell — is NOT modeled here; live-only).
+    print("sessions=\(all.count): " + all.map { s in
+        let raw = DisplayLogic.effectiveRaw(state: s.state, final: s.final, shellAlive: s.shellAlive)
+        let disp = DisplayLogic.display(state: raw, ts: s.ts, now: now, final: s.final,
+                                        doneAt: s.ts, doneLinger: Cfg.doneLingerSec, doneIdleSec: Cfg.doneIdleSec,
+                                        workingIdleSec: Cfg.workingIdleSec, errorClearSec: Cfg.errorClearSec,
+                                        shellAlive: s.shellAlive)
+        return "\(s.project):\(s.state.rawValue)\(s.shellAlive ? "+sh" : "")→\(disp.map { $0.rawValue } ?? "drop")"
+    }.joined(separator: ", "))
     exit(0)
 }
 
@@ -48,6 +57,54 @@ if CommandLine.arguments.contains("--selftest") {
     check("error stale→idle",       D(.error,   now - 20, now, false, nil, 8, .infinity, .infinity, 8), .idle)
     check("error within thresh",    D(.error,   now - 3,  now, false, nil, 8, .infinity, .infinity, 8), .error)
     check("waiting not error-capped",D(.waiting, now - 20, now, false, nil, 8, .infinity, .infinity, 8), .waiting)
+    // HONEST-STATE override (the "shell still running yet the ring shows ✅ done" fix): a live Bash-tool shell promotes done/idle to
+    // working; waiting/error (attention cues) and final:done (ended session) are never touched by it.
+    func checkR(_ name: String, _ got: RingState, _ want: RingState) {
+        if got == want { print("ok   \(name) -> \(got.rawValue)") }
+        else { print("FAIL \(name): got \(got.rawValue), want \(want.rawValue)"); fail += 1 }
+    }
+    checkR("override done+shell → working",  DisplayLogic.effectiveRaw(state: .done,    final: false, shellAlive: true),  .working)
+    checkR("override idle+shell → working",  DisplayLogic.effectiveRaw(state: .idle,    final: false, shellAlive: true),  .working)
+    checkR("override final done untouched",  DisplayLogic.effectiveRaw(state: .done,    final: true,  shellAlive: true),  .done)
+    checkR("override waiting untouched",     DisplayLogic.effectiveRaw(state: .waiting, final: false, shellAlive: true),  .waiting)
+    checkR("override error untouched",       DisplayLogic.effectiveRaw(state: .error,   final: false, shellAlive: true),  .error)
+    checkR("override no-shell no-op",        DisplayLogic.effectiveRaw(state: .done,    final: false, shellAlive: false), .done)
+    checkR("override working no-op",         DisplayLogic.effectiveRaw(state: .working, final: false, shellAlive: true),  .working)
+    // display() with a live shell: a stale working is NOT idle-downgraded (the shell IS the heartbeat — a >15min
+    // background build stays honest blue); a stale error decays to working (not idle) while the shell runs.
+    check("working stalled+shell stays", DisplayLogic.display(state: .working, ts: now - 2000, now: now, final: false,
+                                                              doneAt: nil, doneLinger: 8, workingIdleSec: 900, shellAlive: true), .working)
+    check("error stale+shell → working", DisplayLogic.display(state: .error, ts: now - 20, now: now, final: false,
+                                                              doneAt: nil, doneLinger: 8, errorClearSec: 8, shellAlive: true), .working)
+    // ShellProbe pure core: only a child of a tracked CC pid whose ARGV carries the shell-snapshots marker counts.
+    let probeRows: [(pid: Int32, ppid: Int32, argv: String)] = [
+        (100, 50, "/bin/zsh -c source /Users/x/.claude/shell-snapshots/snapshot-zsh-1.sh && eval 'sleep 5'"),
+        (101, 50, "node /Users/x/.npm/_npx/abc/node_modules/.bin/context7-mcp"),      // MCP server → no match
+        (102, 60, "python3 /Users/x/.claude/hooks/rule_gate_pre.py"),                 // hook interpreter → no match
+        (103, 70, "/bin/zsh -c source /Users/x/.claude/shell-snapshots/snap.sh"),     // child of UNTRACKED pid
+        (104, 60, "caffeinate -i -t 300"),
+    ]
+    checkB("probe matches tool shell",   ShellProbe.pidsWithToolShell(children: probeRows, ccPids: [50, 60]) == Set([50]), true)
+    checkB("probe empty ccPids",         ShellProbe.pidsWithToolShell(children: probeRows, ccPids: []).isEmpty, true)
+    checkB("probe untracked ppid",       !ShellProbe.pidsWithToolShell(children: probeRows, ccPids: [60]).contains(70), true)
+    // ShellProbe REAL-PROCESS E2E: spawn a live child shell whose argv carries the marker, assert the sysctl
+    // walk finds it under OUR pid, then reap it and assert the verdict clears (the whole IO path, not a fixture).
+    do {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        // compound (&&) like the real harness wrapper (`source snapshot && … && eval '<cmd>'`): zsh EXEC-REPLACES
+        // itself for a single simple command (argv would become just "sleep 3" — marker gone, which is also why a
+        // bare `zsh -c "sleep …"` fixture failed here); a && list keeps the wrapper resident, argv intact —
+        // verified against a live capture of Claude Code's actual Bash-tool process tree.
+        p.arguments = ["-c", "sleep 3 && true # /.claude/shell-snapshots/ selftest-marker"]
+        try? p.run()
+        usleep(200_000)   // let it exec
+        let me = Int32(getpid())
+        checkB("probe E2E finds live shell", ShellProbe.liveToolShellPids(ccPids: [me]).contains(me), true)
+        // argv reader on a KNOWN process: our own selftest invocation must contain "--selftest"
+        checkB("argv E2E reads own argv", (ShellProbe.argvJoined(pid: me) ?? "").contains("--selftest"), true)
+        p.terminate(); p.waitUntilExit()
+        checkB("probe E2E clears after exit", !ShellProbe.liveToolShellPids(ccPids: [me]).contains(me), true)
+    }
     // INTEGRATION: mirror the LIVE tick's raw→reducer→display chain with the PRODUCTION Cfg.workingIdleSec, so a
     // stale "working" session (live pid, frozen heartbeat) actually renders idle end-to-end — not just in display()
     // in isolation. (`--probe` prints RAW aggregated state and intentionally skips display(), so it cannot observe
@@ -98,7 +155,7 @@ if CommandLine.arguments.contains("--selftest") {
     checkB("dedup freshest",   dd.first(where: { $0.id == "a" })?.state == .done, true)
     checkB("dedup order",      dd.map { $0.id } == ["a", "b"], true)
     // collapse same live cc_pid (one process changed session_id via /clear) → drop the superseded id, keep
-    // the freshest; distinct pids untouched; pid<=1 untouched; survivor order preserved. (the "多一个" fix)
+    // the freshest; distinct pids untouched; pid<=1 untouched; survivor order preserved. (the "extra ring" fix)
     let cp = Aggregator.collapseByPid([
         SessionInfo(id: "old",   state: .done,    project: "p", ts: 10, pid: 555),  // superseded final:done
         SessionInfo(id: "new",   state: .working, project: "p", ts: 20, pid: 555),  // same process, current id
@@ -116,7 +173,7 @@ if CommandLine.arguments.contains("--selftest") {
     // readAll INTEGRATION — exercises the WHOLE filter pipeline + ORDER against a real temp directory:
     // dotfile-skip (line 113) → staleSec evict (120) → pid-liveness/reuse evict (135-139) → tty-empty drop
     // (148) → collapseByPid → dedupById (152). Previously ZERO coverage (selftest only unit-tested the pure
-    // helpers), so a regression inside readAll's body — e.g. dropping the tty guard (the '多一个圆环' root-cause
+    // helpers), so a regression inside readAll's body — e.g. dropping the tty guard (the 'extra ring' root-cause
     // fix) or reordering collapse/dedup — shipped with SELFTEST PASS. cc_pid=0 skips the pid-liveness arm
     // (pid>1 gate) so the OTHER filters are tested in isolation; the collapse pair uses getpid() (alive, not
     // reused) so it survives liveness and is merged purely by pid.
@@ -186,7 +243,7 @@ if CommandLine.arguments.contains("--selftest") {
             }
             return out
         }
-        // 1) spurious mid-work done (CC sub-stop) → NEVER shows green, NEVER commits (kills "工作中闪绿")
+        // 1) spurious mid-work done (CC sub-stop) → NEVER shows green, NEVER commits (kills "flashes green mid-work")
         let s1 = drive([(0, .working, false, nil, 0), (0.5, .done, false, nil, 0), (1.0, .working, false, nil, 0)])
         check("reducer substop hides green",   s1[1].0, .working)
         checkB("reducer substop no commit",    !s1[1].1 && !s1[2].1, true)
@@ -220,7 +277,7 @@ if CommandLine.arguments.contains("--selftest") {
         check("reducer amber held in dwell",   s5[2].0, .waiting)
         check("reducer amber back to blue",    s5[3].0, .working)
         // 6) NON-LOSSY amber: the app's poll MISSED the raw waiting; a working carrying the attn hint still shows
-        //    amber once (then blue) — proves "黄→蓝" never drops the amber even when overwritten before a poll
+        //    amber once (then blue) — proves amber→blue never drops the amber even when overwritten before a poll
         let s6 = drive([(0, .working, false, nil, 0), (1.0, .working, false, .waiting, 0.9), (1.2, .working, false, .waiting, 0.9), (1.6, .working, false, .waiting, 0.9)])
         check("reducer carried-attn amber",    s6[1].0, .waiting)
         check("reducer carried-attn held",     s6[2].0, .waiting)
@@ -232,7 +289,7 @@ if CommandLine.arguments.contains("--selftest") {
         check("reducer red back to blue",      s7[3].0, .working)
         // 8) STUCK-AMBER/RED FIX: a turn whose last active state is waiting (or error) then done must show BLUE
         //    during the grace — the amber/red was already shown once via the dwell — then commit green, NOT
-        //    freeze on amber/red for the whole 3s grace (the old "黄→蓝卡 / stuck amber" bug; lastActive removed).
+        //    freeze on amber/red for the whole 3s grace (the old stuck amber→blue bug; lastActive removed).
         let s8 = drive([(0, .working, false, nil, 0), (1.0, .waiting, false, nil, 0), (2.0, .done, false, nil, 0), (3.0, .done, false, nil, 0), (5.1, .done, false, nil, 0)])
         check("reducer waiting→done grace blue not amber", s8[2].0, .working)
         check("reducer waiting→done grace still blue",     s8[3].0, .working)
@@ -240,6 +297,34 @@ if CommandLine.arguments.contains("--selftest") {
         let s9 = drive([(0, .working, false, nil, 0), (1.0, .error, false, nil, 0), (2.0, .done, false, nil, 0), (3.0, .done, false, nil, 0)])
         check("reducer error→done grace blue not red",     s9[2].0, .working)
         check("reducer error→done grace still blue",       s9[3].0, .working)
+        // 10) BACKGROUND-SHELL LIE, end-to-end (the measured 68s false-green): turn ends (Stop→done) while a
+        //     run_in_background task still runs. Raw file says done for a minute+; the live-shell override must
+        //     keep the ring BLUE the whole time, then green (+ ONE commit edge for the banner) only after the
+        //     shell exits and the done sticks past doneGrace — i.e. at the REAL end of work.
+        var bgB = RingReducer.Book()
+        func bgStep(_ t: Double, _ rawFile: RingState, _ shell: Bool) -> (RingState, Bool) {
+            let raw = DisplayLogic.effectiveRaw(state: rawFile, final: false, shellAlive: shell)
+            return RingReducer.step(&bgB, raw: raw, ts: t, final: false, attn: nil, attnTs: 0, now: t)
+        }
+        check("bg-lie: fg working",              bgStep(0,  .working, true).0,  .working)
+        check("bg-lie: Stop→done, shell ALIVE",  bgStep(10, .done,    true).0,  .working)   // was the 68s green lie
+        check("bg-lie: still running @+40s",     bgStep(40, .done,    true).0,  .working)
+        checkB("bg-lie: no premature commit",    !bgB.inDone, true)
+        check("bg-lie: shell exits → grace",     bgStep(70, .done,    false).0, .working)
+        let bgEnd = bgStep(73.5, .done, false)
+        check("bg-lie: green at REAL end",       bgEnd.0, .done)
+        checkB("bg-lie: single commit edge",     bgEnd.1, true)
+        // 10b) re-engage variant: the harness re-invokes the model right after the task ends (working resumes)
+        //      → the pending done must dissolve with NO commit (no false banner between turns).
+        var bgB2 = RingReducer.Book()
+        func bg2(_ t: Double, _ rawFile: RingState, _ shell: Bool) -> (RingState, Bool) {
+            let raw = DisplayLogic.effectiveRaw(state: rawFile, final: false, shellAlive: shell)
+            return RingReducer.step(&bgB2, raw: raw, ts: t, final: false, attn: nil, attnTs: 0, now: t)
+        }
+        _ = bg2(0, .working, true); _ = bg2(10, .done, true)
+        check("bg-lie 2: shell exit → grace",    bg2(70, .done, false).0, .working)
+        check("bg-lie 2: re-invoked working",    bg2(71.5, .working, true).0, .working)
+        checkB("bg-lie 2: no commit fired",      !bgB2.inDone, true)
     }
     // ambient-egg eligibility (pure): glitches/glimmers only ever land on a CALM ring (working/idle/done). A
     // waiting(amber)/error(red) ring is a real "needs you" cue and must NEVER be disturbed by a playful egg.

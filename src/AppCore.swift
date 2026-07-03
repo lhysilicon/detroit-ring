@@ -8,6 +8,15 @@ import AppKit
 import Darwin   // kill(pid,0) / errno — instant ghost eviction when a CC process dies
 import UserNotifications   // done banners that carry the app's ring icon (falls back to osascript)
 
+// Escape a value interpolated into an AppleScript string literal: backslash + double-quote, and strip
+// newlines/CR so a value from the shell env / tty can never break out of the literal and inject script.
+// SINGLE source for both the Notifier banner and Focus window control (was duplicated, and the Notifier
+// copy was weaker — it didn't strip \n/\r, so injection hardening diverged).
+func osascriptEsc(_ s: String) -> String {
+    s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+     .replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
+}
+
 // MARK: - Tunables
 enum Cfg {
     static let ringDir = (NSHomeDirectory() as NSString).appendingPathComponent(".claude/ring")
@@ -120,6 +129,10 @@ struct SessionInfo: Identifiable {
     var project: String
     var ts: Double
     var final: Bool = false
+    // a Bash-tool shell of this session's CC process is ALIVE right now (ShellProbe). True during a foreground
+    // command AND — the case that matters — while a `run_in_background` task is still running after the turn
+    // ended. Drives the honest-state override (a "done" with a live shell shows working, not a green lie).
+    var shellAlive: Bool = false
     var prev: RingState? = nil    // state we are crossfading FROM (held for the transition window)
     var changeAt: Double = 0      // render-clock (model.start-relative) time the displayed state last changed
     var firstShownAt: Double = 0  // render-clock time this ring FIRST appeared → drives the power-on sweep (NOT in ==)
@@ -202,6 +215,97 @@ func pidLooksReused(liveStart: Double?, fileTs: Double, tol: Double = 30) -> Boo
     return s > fileTs + tol
 }
 
+// MARK: - Live tool-shell probe. The ring's worst remaining lie was: turn ends → Stop→done → GREEN, while a
+// `run_in_background` command (a build, a test run) is still executing — measured live: 68s of "✅ done" with
+// the shell running (the reported "shell still running but the ring shows done"). No hook fires when a background task finishes, so
+// the EMITTER cannot know (verified against the current 30-event hook list); but the APP polls anyway, and a
+// running Bash-tool command is directly observable in the process table: Claude Code spawns every Bash tool
+// command (foreground or background) as a DIRECT CHILD of the CC process, a shell whose argv sources
+// ~/.claude/shell-snapshots/snapshot-zsh-*.sh (verified by process-tree capture). MCP servers / caffeinate /
+// hook interpreters are also children but never carry that argv marker. So: session file says done/idle +
+// a live marker child ⇒ work is still running ⇒ show working (blue), and flip back the moment it exits.
+enum ShellProbe {
+    static let marker = "/.claude/shell-snapshots/"
+
+    /// PURE core (table-tested in --selftest): given (pid, ppid, argv) rows of candidate child processes and
+    /// the set of live CC pids, return the CC pids that own at least one live Bash-tool shell child.
+    static func pidsWithToolShell(children: [(pid: Int32, ppid: Int32, argv: String)],
+                                  ccPids: Set<Int32>) -> Set<Int32> {
+        var out = Set<Int32>()
+        for c in children where ccPids.contains(c.ppid) && c.argv.contains(marker) { out.insert(c.ppid) }
+        return out
+    }
+
+    /// argv of a process (KERN_PROCARGS2), joined by spaces — ARGV ONLY, never the environment block that
+    /// follows it in the same buffer (an env var mentioning shell-snapshots would otherwise false-match every
+    /// child, MCP servers included). nil when unreadable (exited mid-scan / not ours) → treated as no-match.
+    static func argvJoined(pid: Int32) -> String? {
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        var size = 0
+        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > MemoryLayout<Int32>.size else { return nil }
+        var buf = [UInt8](repeating: 0, count: size)
+        guard sysctl(&mib, 3, &buf, &size, nil, 0) == 0, size > MemoryLayout<Int32>.size else { return nil }
+        let argc = Int(buf.withUnsafeBytes { $0.load(as: Int32.self) })
+        guard argc > 0 else { return nil }
+        var i = MemoryLayout<Int32>.size
+        while i < size && buf[i] != 0 { i += 1 }         // skip exec_path
+        while i < size && buf[i] == 0 { i += 1 }         // skip NUL padding
+        var args: [String] = []
+        var start = i
+        var cur = i
+        while cur < size && args.count < argc {
+            if buf[cur] == 0 {
+                args.append(String(decoding: buf[start..<cur], as: UTF8.self))
+                start = cur + 1
+            }
+            cur += 1
+        }
+        return args.isEmpty ? nil : args.joined(separator: " ")
+    }
+
+    /// verdict cache: a child pid's argv is immutable for its lifetime, so re-reading it every 0.4s poll is
+    /// waste — long-lived non-shell children (MCP servers) dominate the child list and always miss. Keyed by
+    /// pid + process start time (a recycled pid gets a fresh verdict). Pruned to the pids seen this scan.
+    private static var verdicts: [Int32: (start: Double, matched: Bool)] = [:]
+
+    /// IO wrapper: ONE process-table snapshot (sysctl KERN_PROC_ALL) → which of `ccPids` own a live Bash-tool
+    /// shell child right now. Skips the sysctl entirely when there are no candidate pids. Any failure returns
+    /// the empty set (errs toward the raw file state — never invents an override out of a probe hiccup).
+    static func liveToolShellPids(ccPids: Set<Int32>) -> Set<Int32> {
+        guard !ccPids.isEmpty else { verdicts = [:]; return [] }   // no sessions → nothing worth caching
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0]
+        var size = 0
+        guard sysctl(&mib, 4, nil, &size, nil, 0) == 0, size > 0 else { return [] }
+        size += size / 8   // headroom: the table can grow between the size call and the fetch
+        var buf = [kinfo_proc](repeating: kinfo_proc(), count: size / MemoryLayout<kinfo_proc>.stride + 1)
+        guard sysctl(&mib, 4, &buf, &size, nil, 0) == 0 else { return [] }
+        let n = size / MemoryLayout<kinfo_proc>.stride
+        var children: [(pid: Int32, ppid: Int32, argv: String)] = []
+        var seen = Set<Int32>()
+        for k in 0..<n {
+            let pid = buf[k].kp_proc.p_pid
+            let ppid = buf[k].kp_eproc.e_ppid
+            guard pid > 1, ccPids.contains(ppid) else { continue }
+            seen.insert(pid)
+            let tv = buf[k].kp_proc.p_starttime
+            let started = Double(tv.tv_sec) + Double(tv.tv_usec) / 1_000_000.0
+            let matched: Bool
+            if let v = verdicts[pid], v.start == started {
+                matched = v.matched
+            } else {
+                matched = (argvJoined(pid: pid) ?? "").contains(marker)
+                verdicts[pid] = (started, matched)
+            }
+            if matched { children.append((pid, ppid, "")) }
+        }
+        verdicts = verdicts.filter { seen.contains($0.key) }
+        // children is already argv-filtered above (the cache makes the filter cheap), so the mapping to
+        // owning CC pids is a direct ppid projection here; the equivalent decision logic is what
+        // pidsWithToolShell table-tests against fixture rows in --selftest.
+        return Set(children.map { $0.ppid })
+    }
+}
+
 // MARK: - Read every live session (raw, unfiltered)
 enum Aggregator {
     static func readAll(dir: String = Cfg.sessionsDir, now: Double, cleanup: Bool = true) -> [SessionInfo] {
@@ -256,7 +360,15 @@ enum Aggregator {
                                    termProgram: term, tty: tty, pid: pid, prevAttn: attn, prevAttnTs: attnTs))
         }
         // collapse superseded session_ids of ONE process, THEN guard ForEach identity (dedup by id)
-        return dedupById(collapseByPid(out))
+        var infos = dedupById(collapseByPid(out))
+        // stamp the live-shell probe onto the survivors (ONE process-table snapshot for the whole strip):
+        // a session whose CC process still owns a running Bash-tool shell is doing real work regardless of
+        // what its last hook event claimed — the honest-state override in tick() keys off this.
+        let shellPids = ShellProbe.liveToolShellPids(ccPids: Set(infos.map { $0.pid }.filter { $0 > 1 }))
+        if !shellPids.isEmpty {
+            for i in infos.indices where shellPids.contains(infos[i].pid) { infos[i].shellAlive = true }
+        }
+        return infos
     }
     /// Collapse files that share one cc_pid down to the FRESHEST (max ts). A single live `claude` PROCESS hosts
     /// exactly one session at a time, so two files with the same cc_pid mean that process CHANGED its session_id
@@ -324,11 +436,32 @@ enum Aggregator {
 // MARK: - Display decision (pure + unit-tested via --selftest) — maps a raw session state to what the
 // strip should SHOW (or nil = drop it).
 enum DisplayLogic {
+    /// HONEST-STATE override, applied to the RAW file state BEFORE the reducer (pure, table-tested): a session
+    /// whose CC process still owns a live Bash-tool shell (ShellProbe) is WORKING, whatever its last hook event
+    /// wrote. Kills the measured 68s green lie: turn ends → Stop→done while a `run_in_background` build still
+    /// runs → the ring said ✅ done. With the override the ring stays blue until the shell actually exits, and
+    /// because it feeds the NORMAL reducer path, the green + completion banner then fire at the moment the
+    /// background work really finished (banner timing gets MORE truthful, and the worked-duration includes the
+    /// background stretch). Only done(non-final)/idle are promoted; waiting(amber)/error(red) are attention
+    /// cues that must never be masked by shell activity; a final:done is an ENDED session — a stray orphan
+    /// shell must not resurrect it.
+    static func effectiveRaw(state: RingState, final: Bool, shellAlive: Bool) -> RingState {
+        guard shellAlive && !final else { return state }
+        switch state {
+        case .done, .idle: return .working
+        default:           return state
+        }
+    }
+
     static func display(state st: RingState, ts: Double, now: Double, final: Bool,
                         doneAt: Double?, doneLinger: Double, doneIdleSec: Double = .infinity,
-                        workingIdleSec: Double = .infinity, errorClearSec: Double = .infinity) -> RingState? {
+                        workingIdleSec: Double = .infinity, errorClearSec: Double = .infinity,
+                        shellAlive: Bool = false) -> RingState? {
         switch st {
         case .working:
+            // a LIVE tool shell is a heartbeat in itself: a >15min background build must stay honest blue —
+            // the workingIdleSec stale-downgrade below exists for PARKED sessions (Esc'd / hung, no shell).
+            if shellAlive { return st }
             // A live session whose heartbeat ts has been frozen FAR longer than any realistic no-tool turn is not
             // actually working — it was interrupted (Esc → no Stop fired), parked at a prompt, or hung. Its pid is
             // alive (dead pids are already evicted by the pid-liveness check in readAll), so we don't drop the
@@ -346,8 +479,9 @@ enum DisplayLogic {
             // red distress auto-clears to calm idle after errorClearSec so a benign non-zero exit (matcher-less
             // PostToolUseFailure) is a brief FLASH, not a multi-minute stuck-red lie. A session still actively
             // working overwrites the error file with a fresh working within seconds (so it never reaches the cap);
-            // the cap only fires for a session that ended/paused at error — where calm idle is the honest read.
-            if now - ts > errorClearSec { return .idle }
+            // the cap only fires for a session that ended/paused at error — where calm idle is the honest read
+            // (or working, when a live tool shell proves work is in fact still running behind the stale error).
+            if now - ts > errorClearSec { return shellAlive ? .working : .idle }
             return st
         case .done:
             // live finished session keeps "done" until re-engage/SessionEnd; an ENDED (final) one lingers
@@ -374,14 +508,14 @@ enum DisplayLogic {
 //       active color (blue) and only COMMIT the green done (ring + pulse + completion banner) once it has
 //       survived `doneGrace` with no resumed work, or it is a real SessionEnd (final), or it predates our watch
 //       (first sight = a persisted completion), or it is ALREADY committed (stay green — don't re-debounce a
-//       steady done across polls, which would flicker green→blue→green on relaunch). Kills "工作中闪绿" + the
-//       false "✅ 完成" mid-work banner. doneGrace is deliberately a few seconds: green is a PERSISTENT
+//       steady done across polls, which would flicker green→blue→green on relaunch). Kills the "flashes green mid-work" complaint + the
+//       false "✅ done" mid-work banner. doneGrace is deliberately a few seconds: green is a PERSISTENT
 //       "come back, it's done" cue (not time-critical), so delaying it a little to absorb multi-second
 //       sub-stops is invisible, while showing it early during a sub-stop is the exact bug we're killing.
 //   (2) ATTENTION-DWELL: a waiting/error episode (the amber/red "needs you" cue) is guaranteed to show for at
 //       least `attnDwell`, even when the next `working` heartbeat would overwrite it before a poll could sample
 //       it — driven by the non-lossy attn hint the emitter stamps onto the working file — then promptly returns
-//       to blue. Replaces the old lossy emitter discard that made amber lag and STICK ("黄→蓝慢/卡").
+//       to blue. Replaces the old lossy emitter discard that made amber lag and STICK (slow/stuck amber→blue).
 enum RingReducer {
     static let doneGrace: Double = 3.0   // a non-final done must persist this long (no resumed work) to show green
     static let attnDwell: Double = 0.5   // min time an amber/red attention color shows before returning to blue
@@ -426,7 +560,7 @@ enum RingReducer {
                 // during the grace show BLUE working (not the last attention color): a done that follows a
                 // waiting/error must NOT freeze on amber/red for the 3s grace then jump to green — it should
                 // read "wrapping up" (blue) → green. The amber/red was already shown once via the attn-dwell
-                // below; holding it through the grace was the "黄→蓝卡 / stuck amber" (and stuck-red) bug.
+                // below; holding it through the grace was the stuck amber→blue (and stuck-red) bug.
                 eff = (now - (b.pendingDoneSince ?? now) >= doneGrace) ? .done : .working
             }
         } else {
@@ -479,8 +613,7 @@ enum Notifier {
     static func postOsascript(title: String, body: String) {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        func esc(_ s: String) -> String { s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") }
-        p.arguments = ["-e", "display notification \"\(esc(body))\" with title \"\(esc(title))\""]
+        p.arguments = ["-e", "display notification \"\(osascriptEsc(body))\" with title \"\(osascriptEsc(title))\""]
         try? p.run()
     }
 }
@@ -538,11 +671,9 @@ enum Focus {
     private static let queue = DispatchQueue(label: "com.detroitring.app.focus")
 
     // escape everything interpolated into AppleScript (backslash + quote, strip newlines) so a value from the
-    // shell env / tty can never break out of the string literal and inject script.
-    private static func esc(_ s: String) -> String {
-        s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-         .replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
-    }
+    // shell env / tty can never break out of the string literal and inject script. Delegates to the single
+    // file-scope `osascriptEsc` (shared with Notifier) so the hardening can't diverge again.
+    private static func esc(_ s: String) -> String { osascriptEsc(s) }
     private static func run(_ script: String) {
         queue.async {
             let p = Process()
@@ -677,7 +808,9 @@ struct RingButton: View {
             .animation(.spring(response: 0.16, dampingFraction: 0.5), value: pressed)
             .contentShape(Circle())
             // hover tooltip = which project this ring is; in the error state, surface the DBH-flavored label
-            .help(session.state == .error ? "⚠ ^Software Instability — \(session.project)" : session.project)
+            .help(session.state == .error ? "⚠ ^Software Instability — \(session.project)"
+                  : session.state == .working && session.shellAlive ? "\(session.project) · shell running"
+                  : session.project)
             .onHover { h in
                 if h { model.hoveredID = session.id; NSCursor.pointingHand.set() }
                 else { if model.hoveredID == session.id { model.hoveredID = nil }; NSCursor.arrow.set() }
@@ -1080,11 +1213,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 if s.pid > 1 { pidFirstSeen[s.pid] = Swift.min(pidFirstSeen[s.pid] ?? fs, fs) }
             }
 
+            // HONEST-STATE override first: a live Bash-tool shell (ShellProbe) means the session is still
+            // working no matter what the last hook event wrote — a turn-end Stop→done with a background task
+            // running showed a measured 68s green ✅ lie. Feeding the override THROUGH the normal reducer keeps
+            // every downstream mechanism intact: the work timer keeps accumulating (the banner's duration now
+            // includes the background stretch), and when the shell exits the raw done flows again → doneGrace →
+            // green + banner at the REAL end of work.
+            let raw = DisplayLogic.effectiveRaw(state: s.state, final: s.final, shellAlive: s.shellAlive)
             // Pure timing reducer: raw file state → effective (debounced) display state + a commit-done edge.
             // Debounces the spurious mid-work Stop→done (no green flicker / no false banner) and guarantees the
             // amber/red attention cue is shown once then returns to blue (no lag / no stick).
             var bk = book[id] ?? RingReducer.Book()
-            let (eff, committedDone) = RingReducer.step(&bk, raw: s.state, ts: s.ts, final: s.final,
+            let (eff, committedDone) = RingReducer.step(&bk, raw: raw, ts: s.ts, final: s.final,
                                                         attn: s.prevAttn, attnTs: s.prevAttnTs, now: now)
             book[id] = bk
 
@@ -1120,7 +1260,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // map the effective state to what to SHOW (idle persistence / final-done linger / drop)
             let disp = DisplayLogic.display(state: eff, ts: s.ts, now: now, final: s.final,
                                             doneAt: doneAt[id], doneLinger: Cfg.doneLingerSec, doneIdleSec: Cfg.doneIdleSec,
-                                            workingIdleSec: Cfg.workingIdleSec, errorClearSec: Cfg.errorClearSec)
+                                            workingIdleSec: Cfg.workingIdleSec, errorClearSec: Cfg.errorClearSec,
+                                            shellAlive: s.shellAlive)
             if disp == nil && eff == .done { Aggregator.removeFile(id: id) }   // final-done past linger → clear file
             // drive poll cadence off the DISPLAYED state (what's actually animating)
             if disp == .working || disp == .waiting || disp == .error { anyActive = true }
@@ -1139,6 +1280,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     prevDisplay[id] = d
                 }
                 display.append(SessionInfo(id: id, state: d, project: s.project, ts: s.ts, final: s.final,
+                                           shellAlive: s.shellAlive,
                                            prev: transFrom[id], changeAt: changedAt[id] ?? renderNow,
                                            firstShownAt: firstShownRender[id] ?? renderNow,
                                            termProgram: s.termProgram, tty: s.tty))

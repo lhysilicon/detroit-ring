@@ -50,7 +50,7 @@ struct RingStyle {
         case .idle, .hidden: return .init(core: .hex(0x2C93DE), bloom: .hex(0x1E6FA8), hot: .hex(0xBCD4E6), fill: 1.0, spin: 0.0, flickerHz: 0, breatheHz: 0.2, dim: 0.5, settled: true)
         // red ERROR — SOFTENED distress cue: dimmer red, calm slow spin + gentle breathe, NO hard strobe. CC
         // fires PostToolUseFailure on ANY non-zero tool exit (often a benign grep-no-match / false test), so the
-        // red must be recognizable but not alarming/扎眼; it still auto-clears on the next working/done.
+        // red must be recognizable but not alarming/garish; it still auto-clears on the next working/done.
         case .error:   return .init(core: .hex(0xE05A5A), bloom: .hex(0xB83232), hot: .hex(0xF2CACA), fill: 0.62, spin: 0.12, flickerHz: 0, breatheHz: 0.3,  dim: 0.7, settled: false)
         }
     }
