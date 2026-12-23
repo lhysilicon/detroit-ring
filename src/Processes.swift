@@ -36,7 +36,7 @@ struct FileStamp: Equatable {
 struct ProcArgs {
     let exec: String
     let argv: [String]
-    let env: [String: String]   // the environment the process was started with
+    let env: [String: String]   // of the environment the process was started with, the variables in Processes.wanted
 }
 
 enum Processes {
@@ -73,7 +73,12 @@ enum Processes {
         return buf.prefix(size / MemoryLayout<kinfo_proc>.stride).map(decode)
     }
 
-    /// Executable, arguments and environment (KERN_PROCARGS2). nil when the process is gone or not ours.
+    /// The variables that have a use here: where a session's Claude Code lives, and the way to its window. macOS hands over
+    /// a program's environment in one piece, and people keep keys in theirs, so everything else in it is skipped.
+    static let wanted: Set<String> = ["CLAUDE_CONFIG_DIR", "PATH", "__CFBundleIdentifier", "TERM_PROGRAM", "SSH_CONNECTION", "TMUX", "TMUX_TMPDIR",
+                                      "WEZTERM_PANE", "WEZTERM_UNIX_SOCKET", "KITTY_WINDOW_ID", "KITTY_LISTEN_ON"]
+
+    /// Executable, arguments and those variables (KERN_PROCARGS2). nil when the process is gone or not ours.
     static func args(_ pid: Int32) -> ProcArgs? {
         var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
         var size = 0
@@ -88,23 +93,23 @@ enum Processes {
         while i < size && buf[i] != 0 { i += 1 }
         let exec = String(decoding: buf[head..<i], as: UTF8.self)
         while i < size && buf[i] == 0 { i += 1 }
-        var strings: [String] = []
+        var argv: [String] = [], env: [String: String] = [:]
         var start = i
         while i < size {
             if buf[i] == 0 {
-                if strings.count >= argc && i == start { break }
-                strings.append(String(decoding: buf[start..<i], as: UTF8.self))
+                if argv.count < argc {
+                    argv.append(String(decoding: buf[start..<i], as: UTF8.self))
+                } else if i == start {
+                    break
+                } else if let eq = buf[start..<i].firstIndex(of: 0x3D), case let name = String(decoding: buf[start..<eq], as: UTF8.self), wanted.contains(name) {
+                    env[name] = String(decoding: buf[(eq + 1)..<i], as: UTF8.self)
+                }
                 start = i + 1
             }
             i += 1
         }
-        guard strings.count >= argc else { return nil }
-        var env: [String: String] = [:]
-        for s in strings[argc...] {
-            guard let eq = s.firstIndex(of: "=") else { continue }
-            env[String(s[..<eq])] = String(s[s.index(after: eq)...])
-        }
-        return ProcArgs(exec: exec, argv: Array(strings[..<argc]), env: env)
+        guard argv.count >= argc else { return nil }
+        return ProcArgs(exec: exec, argv: argv, env: env)
     }
 
     static func workingDirectory(_ pid: Int32) -> String? {

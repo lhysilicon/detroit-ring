@@ -4,6 +4,7 @@
 
 - **`detroit-ring audit` rounds its percentage.** It used to cut the fraction off, so 386 of 552 came out as 69%. Its lines now fit a window of 80 columns.
 - **`detroit-ring uninstall` says which permission it takes back:** the one to control your terminal. If you let Detroit Ring send notifications, macOS may keep its name in System Settings → Notifications.
+- **It keeps less of what macOS tells it.** A process's command line comes together with all its environment variables, and people keep keys in those. Now the app takes the few it has a use for, by name, and skips the rest. None of them ever left your Mac.
 
 ## 2.0.1
 

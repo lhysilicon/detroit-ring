@@ -384,7 +384,11 @@ do {
 do {
     let me = Processes.args(getpid())
     equal("own arguments", me?.argv.first, CommandLine.arguments.first)
-    check("own environment", me?.env["PATH"] == ProcessInfo.processInfo.environment["PATH"])
+    check("own environment", me?.env["PATH"] != nil && me?.env["PATH"] == ProcessInfo.processInfo.environment["PATH"])
+    // people keep keys in theirs: what has no use here is not even taken along
+    let kept = Set(me?.env.keys.map { $0 } ?? []), known: Set = ["CLAUDE_CONFIG_DIR", "PATH", "__CFBundleIdentifier", "TERM_PROGRAM", "SSH_CONNECTION", "TMUX", "TMUX_TMPDIR",
+                                                                "WEZTERM_PANE", "WEZTERM_UNIX_SOCKET", "KITTY_WINDOW_ID", "KITTY_LISTEN_ON"]
+    check("…and nothing else of it", ProcessInfo.processInfo.environment["HOME"] != nil && kept.isSubset(of: known), kept.subtracting(known).sorted().joined(separator: " "))
     check("alive", Processes.alive(getpid()) && !Processes.alive(99_999_999) && !Processes.alive(0))
     check("the table has us", Processes.table().contains { $0.pid == getpid() && $0.ppid == getppid() })
     equal("devices up to the app", HostFinder.ttys(chain: ["/dev/ttys011", "/dev/ttys011", "/dev/ttys010", "", "/dev/ttys001"]), ["/dev/ttys011", "/dev/ttys010"])
@@ -543,6 +547,8 @@ do {
     let week = Audit.report(Audit.Result(turns: 552, early: 386, earlyAgentsOnly: 0, extra: [480], returns: [540], sessions: 9), days: 7)
     check("the share is rounded, not cut off: 386 of 552 is 69.93%", week.contains("(70%)"), week)
     check("no line is wider than a new Terminal window", week.components(separatedBy: "\n").allSatisfy { $0.count <= 80 }, week)
+    let quiet = Audit.report(Audit.Result(turns: 3, early: 1, earlyAgentsOnly: 0, extra: [40], returns: [], sessions: 1), days: 7)
+    check("a quiet week: once is one time", quiet.contains("3   times Claude") && quiet.contains("1   time the work") && quiet.contains("wrong 1 time."), quiet)
     let t = "2026-12-22T16:00:00.500Z", at = 1_797_955_200.5
     func record(_ type: String, _ more: [String: Any]) -> [String: Any] { ["timestamp": t, "type": type, "uuid": "u1"].merging(more) { $1 } }
     equal("a background command", Audit.event(of: record("user", ["toolUseResult": ["backgroundTaskId": "b4x"], "message": ["content": [["type": "tool_result", "content": "…"]]]])), [.launched(id: "b4x", shell: true, at: at)])
