@@ -26,7 +26,7 @@ lipo -create build/obj/* -output "$app/Contents/MacOS/DetroitRing"
 [ -n "${SYMBOLS:-}" ] || strip -x "$app/Contents/MacOS/DetroitRing"
 rm -rf build/obj
 
-cp assets/AppIcon.icns "$app/Contents/Resources/"
+cp src/AppIcon.icns "$app/Contents/Resources/"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
