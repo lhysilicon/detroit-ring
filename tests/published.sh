@@ -71,6 +71,9 @@ hand)
   xattr -dr com.apple.quarantine /Applications/DetroitRing.app
   open -a /Applications/DetroitRing.app
   look /Applications/DetroitRing.app
+  "$app/Contents/MacOS/DetroitRing" quit
+  echo "== the very file people download, with a mouse on it"
+  HANDS=1 tests/smoke.sh "$app"
   "$app/Contents/MacOS/DetroitRing" uninstall
   gone ;;
 source)
