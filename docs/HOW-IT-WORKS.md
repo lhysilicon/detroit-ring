@@ -21,7 +21,7 @@ Claude Code keeps one small file per running session, `~/.claude/sessions/<pid>.
 
 A file only counts while its process is alive and is the same process that wrote it (start times are compared, since a killed session leaves its file behind and the number can be reused). If a file is caught half-written, the last good reading stands for up to 3 s.
 
-Sessions started with their own `CLAUDE_CONFIG_DIR` are found too: every few seconds the app looks at the environment of running `claude` processes for folders it does not know yet.
+Sessions started with their own `CLAUDE_CONFIG_DIR` are found too: every few seconds the app looks at the environment of running `claude` processes for folders it does not know yet. macOS hands over a process's whole environment at once; the variables in `Processes.wanted` are kept, and the rest is skipped.
 
 No ring: `claude -p` and SDK runs, and a session started from inside another session.
 
@@ -82,11 +82,11 @@ If there is no window (a session over ssh, or one that lives in the background),
 
 A turning ring drawn the plain way is thirty new pictures a second for as long as anyone is working. Here each look (state, mark, screen resolution) is drawn once, as one full loop on a single sheet, and Core Animation plays that sheet while the app sleeps. Only changes are drawn live: a fade, the flash of a finished turn, an easter egg.
 
-Five rings on macOS 26, measured over 20 s in a virtual machine: 0.7% of one core, against 14% for the same rings drawn live. On a real Mac with thirteen sessions, every change and every look at the files included, it averages 2%. Memory is about 50 MB.
+Five rings on macOS 26, measured over 20 s in a virtual machine: 0.7% of one core, against 14% for the same rings drawn live. On a real Mac in daily use, with thirteen sessions, every change and every look at the files included, it was 2% on a quiet afternoon and 3.4% on a busy one. Memory is about 50 MB. All of these numbers are the app's own process; what the system spends on playing the sheets is not in them, and has not been measured.
 
 ## What the audit counts
 
-`detroit-ring audit` reads the transcripts of the last days. A turn was *not over* if a subagent or a background command was still running when Claude stopped talking, and finished later by itself. Left out are known watchers (the list above), whatever was stopped or killed, and work whose end was never recorded, so the number is rather too low than too high. *How much longer* runs to the end of the last of them. *Waited for you* is the time from a turn that was over to your next message.
+`detroit-ring audit` reads the transcripts of the last days. A turn was *not over* if a subagent or a background command was still running when Claude stopped talking, and finished later by itself. Left out are known watchers (the list above), whatever was stopped or killed, and work whose end was never recorded, so the number is rather too low than too high. It counts stops, not tasks: subagents that come back one after another can each make Claude speak, and stop, once more while the others are still at work. *How much longer* runs to the end of the last of them. *Waited for you* is the time from a turn that was over to your next message.
 
 ## A ring for anything
 
@@ -157,4 +157,4 @@ About 4,700 lines of Swift, no dependencies.
 | `RingFiles` `CommandLineTool` `Audit` `Uninstall` | rings of your own, and the commands |
 | `Extras` | an empty seam for private builds: rings from other sources, or a look at every tick |
 
-`tests/run.sh` runs the unit tests and a whole-app run without a window. `tests/smoke.sh` starts the built app on a real desktop, `tests/terminals.sh` clicks its way through real terminals, `tests/install.sh` installs, updates and removes a release, and `tests/published.sh` does so with the published one, in the ways the README offers, after every release; these three are made for GitHub's throw-away machines. `tools/pictures.sh` redraws the pictures in the documentation (not those of the easter eggs), off screen, from the app's own views.
+`tests/run.sh` runs the unit tests and a whole-app run without a window. `tests/smoke.sh` starts the built app on a real desktop, `tests/terminals.sh` clicks its way through real terminals, `tests/install.sh` installs, updates and removes a release, and `tests/published.sh` does so with the published one, in the ways the README offers, after every release; these three are made for GitHub's throw-away machines. `tools/pictures.sh` redraws the pictures in the documentation (not those of the easter eggs), off screen, from the app's own views; the film at the top of the README is `tools/demo.swift`, and `tools/film.py` makes one file of its frames. The recording of a real screen below it is `tools/screen.sh`: the built app, Terminal windows and a mouse on one of GitHub's machines, with sessions that are made up; `tools/frames.swift` takes the pictures out of it for `tools/film.py`.
