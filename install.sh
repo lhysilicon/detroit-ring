@@ -54,7 +54,8 @@ main() {
 
   open "$app" || echo "Open $app to start it."
   echo "Installed $("$app/Contents/MacOS/DetroitRing" version) in $dest."
-  echo "Your Claude Code sessions have their rings now, at the top right of the screen. Right-click the strip for options."
+  echo "Your Claude Code sessions (2.1.145 or later) have their rings now, at the top right of the screen. With none running, the strip hides until there is one."
+  echo "Right-click the strip for options; to have it after a restart, tick Open at login there."
   if command -v detroit-ring >/dev/null; then echo "To remove it: detroit-ring uninstall"
   else echo "To remove it: \"$app/Contents/MacOS/DetroitRing\" uninstall"; fi
   if [ "$dest" != /Applications ] && [ -d /Applications/DetroitRing.app ]; then

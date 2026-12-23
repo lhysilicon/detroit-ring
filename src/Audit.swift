@@ -66,14 +66,14 @@ enum Audit {
         }
         var out = [L("Your last \(d) days of Claude Code, read on this Mac and nowhere else:", "你最近 \(d) 天的 Claude Code，只在这台电脑上读："), ""]
         out.append(row("\(r.turns)" + L("", " 次"), L("times Claude stopped talking", "Claude 说完了话")))
-        out.append(row("\(r.early)" + L("", " 次"), L("times the work was not over: something was still running in the background (\(100 * r.early / r.turns)%)",
-                                                      "其实没做完，后台还有活在跑（\(100 * r.early / r.turns)%）")))
+        let share = Int((100 * Double(r.early) / Double(r.turns)).rounded())
+        out.append(row("\(r.early)" + L("", " 次"), L("times the work was not over: it went on in the background (\(share)%)", "其实没做完，后台还有活在跑（\(share)%）")))
         func about(_ s: Double) -> String { CardWriter.duration(s < 60 ? s : (s / 60).rounded() * 60) }
         if let m = median(r.extra) { out.append(row(about(m), L("is how much longer it typically took", "通常还要再跑这么久（中位数）"))) }
         if let m = median(r.returns) { out.append(row(about(m), L("is how long a finished session typically waited for you", "做完以后，通常等你这么久（中位数）"))) }
         out.append("")
         out.append(r.early > 0
-            ? L("A light that turns green when the talking stops would have been wrong \(r.early) times. This one waits.",
+            ? L("A light that goes green when the talking stops would have been wrong \(r.early) times.\nThis one waits.",
                 "话一说完就变绿的灯，会骗你 \(r.early) 次。这一盏会等到真做完。")
             : L("Every time it said it was finished, it was.", "每次说做完，都是真的做完了。"))
         return out.joined(separator: "\n") + "\n"

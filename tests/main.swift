@@ -540,6 +540,9 @@ do {
                  .spoke(at: 500), .turnEnded(id: "5", at: 510), .finished(id: "a", at: 900)], into: &r, since: 0)
     equal("audit: work that ended later, a record that got lost, a subagent woken up again", r, Audit.Result(turns: 5, early: 2, earlyAgentsOnly: 1, extra: [90, 10], returns: [290, 60], sessions: 0))
     equal("median", Audit.median([3, 1, 2, 10]), 2.5)
+    let week = Audit.report(Audit.Result(turns: 552, early: 386, earlyAgentsOnly: 0, extra: [480], returns: [540], sessions: 9), days: 7)
+    check("the share is rounded, not cut off: 386 of 552 is 69.93%", week.contains("(70%)"), week)
+    check("no line is wider than a new Terminal window", week.components(separatedBy: "\n").allSatisfy { $0.count <= 80 }, week)
     let t = "2026-12-22T16:00:00.500Z", at = 1_797_955_200.5
     func record(_ type: String, _ more: [String: Any]) -> [String: Any] { ["timestamp": t, "type": type, "uuid": "u1"].merging(more) { $1 } }
     equal("a background command", Audit.event(of: record("user", ["toolUseResult": ["backgroundTaskId": "b4x"], "message": ["content": [["type": "tool_result", "content": "…"]]]])), [.launched(id: "b4x", shell: true, at: at)])

@@ -16,7 +16,7 @@ main() {
   curl -fsSL --retry 2 -o "$tmp/DetroitRing.zip.sha256" "$release/DetroitRing.zip.sha256"
   (cd "$tmp" && shasum -a 256 -c DetroitRing.zip.sha256 >/dev/null) || die "The download does not match its checksum."
   ditto -x -k "$tmp/DetroitRing.zip" "$tmp"
-  echo "Reading a week of transcripts. This can take a moment." >&2
+  echo "Reading your transcripts. This can take a moment." >&2
   "$tmp/DetroitRing.app/Contents/MacOS/DetroitRing" audit "$@"
   echo "https://github.com/lhysilicon/detroit-ring"          # so that a picture of it says where it came from
 }

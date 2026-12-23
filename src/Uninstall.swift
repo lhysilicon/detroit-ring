@@ -43,7 +43,8 @@ enum Installed {
         let fm = FileManager.default, home = NSHomeDirectory()
         quit()
         LoginItem.set(false)
-        // while the app is still there: the system looks its name up
+        // While the app is still there: the system looks its name up. This is the one permission it can hold that has a tool to
+        // take it back; whether it may send notifications is an entry in System Settings that only macOS can drop.
         _ = Processes.output("/usr/bin/tccutil", ["reset", "AppleEvents", id], timeout: 5)
         forgetSettings(id)
         try? fm.removeItem(atPath: RingFiles.defaultDir)
@@ -51,14 +52,14 @@ enum Installed {
         let link = home + "/.local/bin/detroit-ring"
         if let to = try? fm.destinationOfSymbolicLink(atPath: link), to.hasPrefix(app.path + "/") { try? fm.removeItem(atPath: link) }
         if let brew {
-            print("Its settings, login item and permissions are removed. Homebrew installed the app; to remove that too:\n  \(brew)/bin/brew uninstall --cask detroit-ring")
+            print("Its settings, its login item and its permission to control your terminal are removed. Homebrew installed the app; to remove that too:\n  \(brew)/bin/brew uninstall --cask detroit-ring")
             return 0
         }
         do { try fm.trashItem(at: app, resultingItemURL: nil) } catch {
             print("Everything else is gone, but \(app.path) could not be moved to the Trash: \(error.localizedDescription)")
             return 1
         }
-        print("Detroit Ring is gone: the app is in the Trash, and its settings, login item and permissions are removed.")
+        print("Detroit Ring is gone: the app is in the Trash, and its settings, its login item and its permission to control your terminal are removed.")
         return 0
     }
 }
