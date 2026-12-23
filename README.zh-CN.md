@@ -7,13 +7,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/demo.zh.webp" width="100%" alt="Mac 屏幕的右上角。终端里 Claude 说结账修好了，光标也回来了；可旁边那条灯上，第一个环外面还有两颗小光点在转，一颗是一个还在忙的子 agent，环仍是蓝的，都做完才变绿。接着是整块屏幕：另一个环变成琥珀色，鼠标停上去，卡片写着那个会话想跑什么命令；点一下，只有那个窗口到最前面；你按回车选了「可以」，它才接着干。再按 ⌃⌥D，去看刚做完的那个会话，它的环随即转暗。">
+  <img src="docs/demo.zh.webp" width="100%" alt="Mac 屏幕的右上角。终端里 Claude 说结账修好了，光标也回来了；可旁边那条灯上，第一个环外面还有两颗小光点在转，各代表一个还在忙的子 agent，环仍是蓝的，都做完才变绿。接着是整块屏幕：另一个环变成琥珀色，鼠标停上去，卡片写着那个会话想跑什么命令；点一下，只有那个窗口到最前面；你按回车选了「可以」，它才接着干。再按 ⌃⌥D，去看刚做完的那个会话，它的环随即转暗。">
 </p>
 
 <p align="center">
   <b>不装钩子，不改配置，不联网。</b> <a href="README.md">English</a><br>
   macOS 13 及以上，苹果芯片和 Intel 都行 · Claude Code 2.1.145 及以上<br>
-  <sub>动图是演示：灯条放大过，窗口也不会真的跟着变色。<a href="#怎么用">真屏幕上是这样。</a></sub>
+  <sub>动图是演示：灯条放大过；照到窗口和桌面上的光是特效，程序里没有。<a href="#怎么用">真屏幕上是这样。</a></sub>
 </p>
 
 一位重度用户的一周里，Claude 说完话 552 次，其中 386 次后台的活还没跑完。（数的是停下来的次数，不是任务数，[怎么数的写在后面](#话说完了不等于活干完了)。）先数数你自己的一周，这条命令什么都不装：
@@ -28,7 +28,7 @@ curl -fsSL https://raw.githubusercontent.com/lhysilicon/detroit-ring/main/audit.
 curl -fsSL https://raw.githubusercontent.com/lhysilicon/detroit-ring/main/install.sh | bash
 ```
 
-已经开着的会话马上有环。装之前先说三件事：程序免费，没有经过苹果公证，不过[它是从哪份代码编出来的，可以自己核](#它读什么不碰什么)；想让它登录时自己打开，要在右键菜单里勾上；连到别的机器上的会话和容器里的会话，没有环。
+已经开着的会话马上有环。装之前先说三件事：程序免费，没有经过苹果公证，不过[它是从哪份代码编出来的，可以自己核](#它读什么不碰什么)；想让它登录时自己打开，要在右键菜单里勾上；在别的机器上或者容器里跑的会话，没有环。
 
 <details>
 <summary>授权、更新、卸载、用 Homebrew 或者手动装</summary>
@@ -39,11 +39,11 @@ curl -fsSL https://raw.githubusercontent.com/lhysilicon/detroit-ring/main/instal
 
 **授权。** 系统会问两件事：能不能发通知；第一次点环时，能不能控制你的终端，好把那个窗口叫到最前面。都不答应，灯照样亮。
 
-**更新。** 把上面那条命令再跑一遍。程序从不联网，出了新版它不会知道，可以让 GitHub 通知你（Watch → Custom → Releases）。
+**更新。** 把安装那条命令再跑一遍。程序从不联网，出了新版它不会知道，可以让 GitHub 通知你（Watch → Custom → Releases）。
 
 **卸载。** 运行 `detroit-ring uninstall`：程序进废纸篓，设置、登录项和「控制终端」的授权一起清掉。允许过它发通知的话，「系统设置 → 通知」里可能还留着它的名字。（用 Homebrew 装的，程序本身留给 `brew uninstall`。）
 
-**用 Homebrew 装。** 更新用 `brew upgrade --cask detroit-ring`。
+**用 Homebrew 装。** 装完它不会自己打开：运行一次 `detroit-ring`，或者到「应用程序」里打开 DetroitRing。更新用 `brew upgrade --cask detroit-ring`。
 
 ```sh
 brew tap lhysilicon/detroit-ring https://github.com/lhysilicon/detroit-ring
@@ -80,7 +80,7 @@ brew install --cask lhysilicon/detroit-ring/detroit-ring
 
 小光点是个大概，不是准数：一分半钟没动静的子 agent 会先没了光点，有动静再亮起来，环照样是蓝的。
 
-绿和红会一直亮到你看过：点一下环、用 ⌃⌥D 走到它，或者再给那个会话发一条消息。在 Terminal、iTerm2、Ghostty 1.4 及以上里，允许它控制终端之后，直接在那个窗口里看也算。
+绿和红会一直亮到你看过：点一下环、用 ⌃⌥D 走到它，或者再给那个会话发一条消息。用 Terminal、iTerm2 或 Ghostty（1.4 及以上）时，允许它控制终端之后，直接在那个窗口里看也算。
 
 Claude Code 最好用 2.1.212 及以上。更早的版本里，等沙箱、MCP 或托管设置那几种确认的会话，会报成「在干活」，环就一直是蓝的。
 
@@ -144,7 +144,7 @@ Terminal、iTerm2、Ghostty，还有 Terminal 里的 tmux，在 GitHub 的 Mac �
 
 ## 它读什么，不碰什么
 
-- 它读这几样：Claude Code 自己放在 `~/.claude/sessions` 里的状态文件；对话记录的末尾，拿标题、它想跑什么或问什么，以及最后一条回复的第一行；子 agent 的记录，看它们还动不动；进程列表，看会话起了哪些命令、占着哪些端口、窗口在哪。允许它控制终端之后，它还会问哪个标签页在最前面，好知道你看过了没有。
+- 它读这几样：Claude Code 自己放在 `~/.claude/sessions` 里的状态文件；对话记录的末尾，拿标题（没有标题就用你最近发的那句话）、它在干什么、想跑什么或问什么、是怎么结束的，以及最后一条回复的第一行；子 agent 的记录，看它们还动不动；进程列表，看会话起了哪些命令、占着哪些端口、窗口在哪。为了知道你看过了没有，它会看键盘鼠标多久没动了（不看你按了什么）；允许它控制终端之后，还会问哪个标签页在最前面。
 - 查一个进程的命令时，系统会把它的环境变量也一起给出来。程序只留[名单上的几个](src/Processes.swift)，比如 `CLAUDE_CONFIG_DIR` 和 `TMUX`，用来找会话的文件夹和窗口，其余的跳过。
 - 遇到不认识的状态，先用 `claude agents --json` 核一遍；还是不行就暗下来，卡片上写明原因。
 - Claude Code 的东西一样不改：没有钩子，不动 `settings.json`，也不包装 `claude` 命令。

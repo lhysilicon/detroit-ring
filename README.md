@@ -13,7 +13,7 @@
 <p align="center">
   <b>No hooks, no config changes, no network.</b> <a href="README.zh-CN.md">中文</a><br>
   macOS 13 or later, Apple silicon and Intel · Claude Code 2.1.145 or later<br>
-  <sub>The film is staged: the strip is larger than life, and windows do not really take on its colour. <a href="#getting-around">Here it is on a real screen.</a></sub>
+  <sub>The film is staged: the strip is larger than life, and the light it throws on windows and desktop is not in the app. <a href="#getting-around">Here it is on a real screen.</a></sub>
 </p>
 
 In one heavy user's week, Claude stopped talking 552 times, and 386 times the work was still running. (Stops, not tasks: [how it counts](#done-talking-is-not-done-working).) Count your own week first. This installs nothing:
@@ -39,11 +39,11 @@ Sessions that are already running get theirs at once. Three things to know befor
 
 **Permissions.** macOS will ask whether Detroit Ring may send notifications and, at your first click on a ring, whether it may control your terminal, to bring that window forward. The lights work without either.
 
-**Updates.** Run the same line again. The app never goes online, so it cannot tell you about a new version; GitHub can (Watch → Custom → Releases).
+**Updates.** Run the install line again. The app never goes online, so it cannot tell you about a new version; GitHub can (Watch → Custom → Releases).
 
 **Uninstalling.** `detroit-ring uninstall` puts the app in the Trash and removes its settings, its login item and its permission to control your terminal. If you let it send notifications, macOS may keep its name in System Settings → Notifications. (Installed with Homebrew? It leaves the app itself to `brew uninstall`.)
 
-**Homebrew.** `brew upgrade --cask detroit-ring` updates it.
+**Homebrew.** It does not open the app for you: once it is installed, run `detroit-ring`, or open DetroitRing in Applications. `brew upgrade --cask detroit-ring` updates it.
 
 ```sh
 brew tap lhysilicon/detroit-ring https://github.com/lhysilicon/detroit-ring
@@ -145,7 +145,7 @@ If you told macOS that Detroit Ring may not control your terminal, the card says
 
 ## What it reads and what it leaves alone
 
-- It reads the status files Claude Code keeps in `~/.claude/sessions`; the end of a session's transcript, for its title, what it wants or asks, and the first line of its last reply; its subagents' transcripts, for whether they are still at work; and the process list, for the commands a session started, their ports, and the way to its window. Once it may control your terminal, it also asks which tab is in front, to know what you have seen.
+- It reads the status files Claude Code keeps in `~/.claude/sessions`; the end of a session's transcript, for its title (or your last message, if it has none), what it is doing, wants or asks, how it ended, and the first line of its last reply; its subagents' transcripts, for whether they are still at work; and the process list, for the commands a session started, their ports, and the way to its window. To know what you have seen, it checks how long ago you last used the keyboard or mouse (not what you typed) and, once it may control your terminal, which tab is in front.
 - With a process's command line, macOS hands over its environment variables. The app keeps only [the few on this list](src/Processes.swift), such as `CLAUDE_CONFIG_DIR` and `TMUX`, which lead to a session's folder and window. It skips the rest.
 - A status it does not know is checked against `claude agents --json`. If that does not help, the ring goes dim and the card says why.
 - It changes nothing of Claude Code's: no hooks, no `settings.json`, no wrapper around `claude`.
