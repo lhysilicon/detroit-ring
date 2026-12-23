@@ -26,7 +26,7 @@ macOS will ask whether Detroit Ring may send notifications and, at your first cl
 
 ```sh
 brew tap lhysilicon/detroit-ring https://github.com/lhysilicon/detroit-ring
-brew install --cask detroit-ring
+brew install --cask lhysilicon/detroit-ring/detroit-ring
 ```
 
 By hand: download `DetroitRing.zip` from [Releases](https://github.com/lhysilicon/detroit-ring/releases/latest) and unzip it into Applications. The app is free and not notarized by Apple (that takes a paid account), so a copy downloaded in a browser is blocked the first time. Either allow it in System Settings → Privacy & Security, or run `xattr -dr com.apple.quarantine /Applications/DetroitRing.app`. The two commands above need neither.

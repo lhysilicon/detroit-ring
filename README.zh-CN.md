@@ -26,7 +26,7 @@ curl -fsSL https://raw.githubusercontent.com/lhysilicon/detroit-ring/main/instal
 
 ```sh
 brew tap lhysilicon/detroit-ring https://github.com/lhysilicon/detroit-ring
-brew install --cask detroit-ring
+brew install --cask lhysilicon/detroit-ring/detroit-ring
 ```
 
 手动装：到 [Releases](https://github.com/lhysilicon/detroit-ring/releases/latest) 下载 `DetroitRing.zip`，解压到「应用程序」。这个程序免费，没有经过苹果公证（公证要付费账号），所以浏览器下载的那份第一次打开会被拦。到「系统设置 → 隐私与安全性」里点允许，或者运行 `xattr -dr com.apple.quarantine /Applications/DetroitRing.app`。上面两条命令装的不会被拦。

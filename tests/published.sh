@@ -9,6 +9,10 @@ way=$1 out=$PWD/build/published want=$(sed -n 's/.*static let version = "\(.*\)"
 mkdir -p "$out"
 
 fail() { echo "$1"; exit 1; }
+# the commands come out of the README itself, so that what is tried here is what people paste
+readme=$PWD/README.md commands='^(curl|brew|git clone|tests/run.sh) '
+[ "$(grep -E "$commands" "$readme")" = "$(grep -E "$commands" README.zh-CN.md)" ] || fail "the two READMEs tell people different things"
+says() { local lines; lines=$(grep -E "^($1) " "$readme") || fail "the README has no line for $1"; echo "$lines"; eval "$lines"; }
 running() { pgrep -f '/DetroitRing\.app/Contents/MacOS/DetroitRing$' || true; }
 draws() { [ "$(uname -m)" = arm64 ]; }          # GitHub's Intel Macs crash on any SwiftUI Canvas, so there the app cannot stay up
 
@@ -43,17 +47,16 @@ gone() {
 
 case $way in
 line)
-  curl -fsSL https://raw.githubusercontent.com/lhysilicon/detroit-ring/main/install.sh | bash
+  says curl
   look /Applications/DetroitRing.app; before=$(running)
   echo "== the same line again: an update"
-  curl -fsSL https://raw.githubusercontent.com/lhysilicon/detroit-ring/main/install.sh | bash
+  says curl
   look /Applications/DetroitRing.app
   ! draws || [ "$(running)" != "$before" ] || fail "the old copy is still running"
   if command -v detroit-ring; then detroit-ring uninstall; else "$app/Contents/MacOS/DetroitRing" uninstall; fi
   gone ;;
 homebrew)
-  brew tap lhysilicon/detroit-ring https://github.com/lhysilicon/detroit-ring
-  brew install --cask detroit-ring
+  says brew
   open -a /Applications/DetroitRing.app
   look /Applications/DetroitRing.app
   detroit-ring version; detroit-ring uninstall
@@ -72,8 +75,7 @@ hand)
   gone ;;
 source)
   cd "$(mktemp -d)"
-  git clone https://github.com/lhysilicon/detroit-ring && cd detroit-ring
-  tests/run.sh && ./build.sh install
+  says 'git clone|tests/run.sh'
   look /Applications/DetroitRing.app
   "$app/Contents/MacOS/DetroitRing" uninstall
   gone ;;
