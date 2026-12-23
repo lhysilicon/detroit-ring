@@ -17,7 +17,7 @@ cask "detroit-ring" do
     run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/DetroitRing.app"], must_succeed: false
   end
 
-  # An app that Homebrew was able to quit is opened again after an upgrade. The signal only counts when it is uninstalled.
+  # Homebrew opens an app it was able to quit again after an upgrade. The signal only counts when it is uninstalled.
   uninstall quit:   "com.detroitring.app",
             signal: ["TERM", "com.detroitring.app"]
 
