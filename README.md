@@ -36,7 +36,7 @@ Homebrew puts the `detroit-ring` command where it puts all others. The one-line 
 
 ## What the light says
 
-| | The light | What it means |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;| The light | What it means |
 |:-:|---|---|
 | <img src="docs/ring-working.webp" width="56" alt="blue ring, turning"> | **Blue, turning** | Working. |
 | <img src="docs/ring-lights.webp" width="56" alt="blue ring with two small lights circling it"> | **Blue, with small lights around it** | Working, with a small light for each subagent and, once the reply is over, for each background command; up to six. Claude may have finished talking; the work has not finished. |

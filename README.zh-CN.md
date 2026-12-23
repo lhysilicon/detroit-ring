@@ -36,7 +36,7 @@ brew install --cask detroit-ring
 
 ## 灯的意思
 
-| | 灯 | 意思 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;| 灯 | 意思 |
 |:-:|---|---|
 | <img src="docs/ring-working.webp" width="56" alt="转动的蓝环"> | **蓝，在转** | 在干活。 |
 | <img src="docs/ring-lights.webp" width="56" alt="蓝环外有两颗绕行的小光点"> | **蓝，外面有小光点绕着转** | 子 agent 还在跑，一个一颗；话说完以后，没跑完的后台命令也是一条一颗。最多六颗。Claude 可能已经说完了话，活还没完。 |
