@@ -1,7 +1,7 @@
-<h1 align="center">Detroit Ring · 底特律圆环</h1>
+<h1 align="center">底特律圆环</h1>
 
 <p align="center">
-  贴在 Mac 屏幕边上的一条灯，每个 Claude Code 会话一个环，<br>
+  Detroit Ring：贴在 Mac 屏幕边上的一条灯，每个 Claude Code 会话一个环，<br>
   就是《底特律：化身为人》里仿生人太阳穴上的那一圈。<br>
   <b>变绿，是活干完了，不只是话说完了。变琥珀色，是在等你。</b>
 </p>
