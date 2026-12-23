@@ -1,6 +1,6 @@
 cask "detroit-ring" do
-  version "2.0.0"
-  sha256 "dc983f17e362a498f39ebdef314ff7e573adfef70602d475ad5db90fe632fd43"
+  version "2.0.1"
+  sha256 "c9bd1731524e441e06afbe8f354a28972365347296c5fca8f1aa8f0582332456"
 
   url "https://github.com/lhysilicon/detroit-ring/releases/download/v#{version}/DetroitRing.zip"
   name "Detroit Ring"
