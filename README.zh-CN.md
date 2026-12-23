@@ -19,7 +19,9 @@ curl -fsSL https://raw.githubusercontent.com/lhysilicon/detroit-ring/main/instal
 
 装完就能用：一个程序，外加一条 `detroit-ring` 命令。已经开着的会话马上有环，因为 Claude Code 自己给每个会话记着一份状态，环去读它就行。
 
-系统会问两件事：能不能发通知；第一次点环时，能不能控制你的终端，好把那个窗口叫到最前面。都不答应，灯照样亮。想卸载就运行 `detroit-ring uninstall`：程序进废纸篓，设置、登录项和授权一起清掉。
+系统会问两件事：能不能发通知；第一次点环时，能不能控制你的终端，好把那个窗口叫到最前面。都不答应，灯照样亮。
+
+想更新，把上面那条命令再跑一遍。程序从不联网，出了新版它不会知道，可以让 GitHub 通知你（Watch → Custom → Releases）。想卸载就运行 `detroit-ring uninstall`：程序进废纸篓，设置、登录项和授权一起清掉。
 
 <details>
 <summary>用 Homebrew，或者手动装</summary>
@@ -29,9 +31,9 @@ brew tap lhysilicon/detroit-ring https://github.com/lhysilicon/detroit-ring
 brew install --cask lhysilicon/detroit-ring/detroit-ring
 ```
 
-手动装：到 [Releases](https://github.com/lhysilicon/detroit-ring/releases/latest) 下载 `DetroitRing.zip`，解压到「应用程序」。这个程序免费，没有经过苹果公证（公证要付费账号），所以浏览器下载的那份第一次打开会被拦。到「系统设置 → 隐私与安全性」里点允许，或者运行 `xattr -dr com.apple.quarantine /Applications/DetroitRing.app`。上面两条命令装的不会被拦。
+手动装：到 [Releases](https://github.com/lhysilicon/detroit-ring/releases/latest) 下载 `DetroitRing.zip`，解压到「应用程序」。这个程序免费，没有经过苹果公证（公证要付费账号），所以浏览器下载的那份会被系统拦下。先打开一次，一小时内到「系统设置 → 隐私与安全性」点「仍要打开」；或者运行 `xattr -dr com.apple.quarantine /Applications/DetroitRing.app`。另外两种装法不会被拦。要更新，先退出，再用新的那份换掉。
 
-`detroit-ring` 这条命令，Homebrew 会自己放好；用一条命令装的，会链接到 `~/.local/bin`，前提是它在你的 PATH 里。别的情况就用 `/Applications/DetroitRing.app/Contents/MacOS/DetroitRing` 代替（你的账号写不了 `/Applications` 的话，程序在 `~/Applications`）。
+用 Homebrew 装的，更新用 `brew upgrade --cask detroit-ring`。`detroit-ring` 这条命令，Homebrew 会自己放好；用一条命令装的，会链接到 `~/.local/bin`，前提是它在你的 PATH 里。别的情况就用 `/Applications/DetroitRing.app/Contents/MacOS/DetroitRing` 代替（你的账号写不了 `/Applications` 的话，程序在 `~/Applications`）。
 </details>
 
 ## 灯的意思
@@ -95,11 +97,11 @@ detroit-ring next                        # 等于按 ⌃⌥D，可以绑到你�
 
 | 终端 | 点一下，叫出来的是 |
 |---|---|
-| Terminal、iTerm2、Ghostty | 准确的窗口和标签页 |
+| Terminal、iTerm2、Ghostty 1.4 及以上 | 准确的窗口和标签页 |
 | WezTerm | 准确的标签页；它的窗口都在当前桌面上时，窗口也准 |
 | kitty | 同上，前提是配置里开了 `allow_remote_control` 和 `listen_on`；没开就只把程序带到最前面 |
 | 上面这些里的 tmux | 准确的窗格，窗口也对 |
-| VS Code、Cursor、Zed、JetBrains、Warp 等 | 程序到最前面，标签页自己挑 |
+| VS Code、Cursor、Zed、JetBrains、Warp、旧版 Ghostty 等 | 程序到最前面，标签页自己挑 |
 
 Terminal、iTerm2、Ghostty 和 tmux 在 GitHub 的 Mac 上实测，WezTerm 和 kitty 在真机上手工试过。点了没到对的地方，请告诉我们。
 

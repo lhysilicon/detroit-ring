@@ -72,7 +72,12 @@ sed -e "s|url \".*\"|url \"file://$zip\"|" -e "s/sha256 \".*\"/sha256 \"$(shasum
 brew style "$taps/Casks/detroit-ring.rb"
 brew install --cask local/ring/detroit-ring
 if xattr -r /Applications/DetroitRing.app | grep quarantine; then fail "macOS would block it"; fi
-open -a /Applications/DetroitRing.app; use brewed
+open -a /Applications/DetroitRing.app; use brewed; first=$(running)
+echo "== a newer version from Homebrew, over a running copy"
+tests/allow.sh com.detroitring.app                                # Homebrew asks it to quit
+sed -i '' 's/^  version ".*"/  version "99.0.0"/' "$taps/Casks/detroit-ring.rb"
+brew upgrade --cask detroit-ring; use upgraded
+[ "$(running)" != "$first" ] || fail "the old copy is still running"
 detroit-ring uninstall; [ -d /Applications/DetroitRing.app ]      # the app itself is Homebrew's to remove
 brew uninstall --cask --zap detroit-ring; gone
 echo "installed, updated and removed without a trace"

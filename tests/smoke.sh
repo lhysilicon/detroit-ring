@@ -21,7 +21,7 @@ trap finish EXIT
 
 now=$(date +%s)
 session() { # name status reason title
-  sleep 120 </dev/null >/dev/null 2>&1 &
+  sleep 240 </dev/null >/dev/null 2>&1 &
   local pid=$!
   disown "$pid"
   pids+=("$pid")
@@ -66,6 +66,18 @@ if [ "${HANDS:-}" = 1 ]; then
   x=$(osascript -e 'tell application "Finder" to get item 3 of (get bounds of window of desktop)')
   x=$((x - 45)); y=75; step=48                       # the first ring, in the top right corner
   hands move $x $((y + step)); sleep 1; shot 3-card
+  # a pointer left on a ring must cost nothing, and the ring keeps turning when it comes and when it goes
+  changes() { # does this spot of the screen look different half a second later?
+    for i in 1 2; do screencapture -x -R "$(($1 - 22)),$(($2 - 22)),44,44" "$home/$i.png"; sips -s format bmp "$home/$i.png" --out "$home/$i.bmp" >/dev/null; sleep 0.5; done
+    ! cmp -s "$home/1.bmp" "$home/2.bmp"
+  }
+  if changes 300 300; then echo "the empty desktop changes, so this would prove nothing"; exit 1; fi
+  hands move $x $y; sleep 3
+  before=$(used); sleep 10; resting=$(( $(used) - before )); echo "with the pointer left on a ring: ${resting}‰ of one core"
+  changes $x $y || { echo "the ring under the pointer stands still"; exit 1; }
+  [ "$resting" -le 20 ] || { echo "it is being drawn anew all the time"; exit 1; }       # 37 when it was, 5 when it is not
+  hands move 300 500; sleep 1
+  changes $x $y || { echo "the ring stands still once the pointer is gone"; exit 1; }
   hands move 300 500; sleep 1
   hands click $x $y; sleep 1; shot 4-no-window       # these sessions have no window: the ring says so
   hands move 300 500; sleep 7

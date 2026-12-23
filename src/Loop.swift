@@ -1,7 +1,7 @@
 // Loop.swift — turning for next to nothing. A ring that has settled into a state repeats itself after a few seconds, so
 // one loop of it is drawn once, off screen, by the very code that draws it live, and Core Animation plays it from then
 // on: the app sleeps while the rings turn. Only changes are drawn live: a fade, the pulse of a finished turn, an easter
-// egg, the ring under the pointer.
+// egg.
 import AppKit
 import SwiftUI
 

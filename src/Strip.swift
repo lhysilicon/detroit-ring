@@ -66,6 +66,11 @@ final class StripModel: ObservableObject {
         if salvoAt > 0 { t = max(t, salvoAt + Double(index) * EasterEgg.salvoStagger + EasterEgg.salvoDur) }
         return t
     }
+    /// The loop a ring is played from, or nil while it has to be drawn live. The pointer makes no difference: it may rest
+    /// there for hours, and SwiftUI enlarges and brightens a loop like anything else.
+    func loop(_ r: RingInfo, _ index: Int) -> RingLoop? {
+        calm.contains(r.id) && calmAt(r, index) < renderNow ? loops[kind(r)] : nil
+    }
     /// Called on every tick of the app: hands rings that have come to rest over to their loops.
     func settle() {
         let t = renderNow
@@ -145,9 +150,8 @@ struct RingButton: View {
     let index: Int
     var body: some View {
         let hovering = model.hovered == ring.id, pressed = model.pressed == ring.id
-        let loop = model.calm.contains(ring.id) && !hovering && !pressed && model.calmAt(ring, index) < model.renderNow ? model.loops[model.kind(ring)] : nil
         return ZStack {
-            if let loop {
+            if let loop = model.loop(ring, index) {
                 LoopView(loop: loop, lights: ring.satellites, clock: { [model] in model.renderNow })
                     .frame(width: LoopView.size, height: LoopView.size)
                     .transition(.identity)

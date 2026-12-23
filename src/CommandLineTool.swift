@@ -2,7 +2,7 @@
 import AppKit
 
 enum CommandLineTool {
-    static let version = "2.0.0"
+    static let version = "2.0.1"
     static let help = """
         Detroit Ring \(version) — the android LED from Detroit: Become Human, for your Claude Code sessions.
 

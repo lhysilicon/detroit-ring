@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1
+
+- **A pointer left on a ring costs nothing any more.** That one ring used to be drawn anew many times a second for as long as the pointer stayed, which took several percent of a processor core.
+- **`brew upgrade` starts the new version.** Homebrew now quits the running copy first and opens the app again afterwards; macOS may ask you to let your terminal do that. When you come from 2.0.0, or did not allow it, the old copy keeps running: `detroit-ring quit`, then open the app again.
+
 ## 2.0.0
 
 Rebuilt around one rule: green means the work is over, and it stays green until you have looked.
@@ -10,7 +15,7 @@ Rebuilt around one rule: green means the work is over, and it stays green until 
 - **Esc is not "done"**, and an API error is red.
 - **⌃⌥D** goes to the next session that needs you. When none does, every ring says its name.
 - **Cards** beside the rings: what it wants to run, what it asked, how it ended.
-- **A click brings one window forward**, not the whole terminal. Terminal, iTerm2, Ghostty, WezTerm, kitty, and tmux inside them.
+- **A click brings one window forward**, not the whole terminal. Terminal, iTerm2, Ghostty 1.4, WezTerm, kitty, and tmux inside them.
 - `detroit-ring run <command>` gives any command a ring; `set` and `clear` do the same from scripts. `detroit-ring next` goes to whoever needs you, for a hotkey of your own.
 - **Turning costs next to nothing**: about 1% of one core for five rings. A turn is drawn once and then played by the system.
 - `detroit-ring audit` counts how often "finished" was not finished, on your own Mac.

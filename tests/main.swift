@@ -482,6 +482,7 @@ do {
     r.changedAt = t - 10; r.firstShownAt = m.renderNow + 1; check("lighting up: live", !calm())
     r.firstShownAt = t - 20; m.eggs["a"] = (.coin, t); check("an easter egg: live", !calm())
     m.eggs["a"] = (.coin, t - 30); check("the egg is over: played again", calm())
+    m.hovered = "a"; m.pressed = "a"; check("the pointer at rest on it: still played", calm() && m.loop(r, 0) === loop); m.hovered = nil; m.pressed = nil
     r.leavingAt = t; check("leaving: live to the end", !calm())
     r.leavingAt = nil; r.state = .working; check("another state needs its own loop", !calm())
 }

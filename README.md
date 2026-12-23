@@ -19,7 +19,9 @@ curl -fsSL https://raw.githubusercontent.com/lhysilicon/detroit-ring/main/instal
 
 That is the whole setup: one app, and a `detroit-ring` command. Sessions that are already running get their rings at once, because Claude Code keeps a status file for each of them and the ring only has to read it.
 
-macOS will ask whether Detroit Ring may send notifications and, at your first click on a ring, whether it may control your terminal, to bring that window forward. The lights work without either. `detroit-ring uninstall` puts the app in the Trash and removes its settings, login item and permission.
+macOS will ask whether Detroit Ring may send notifications and, at your first click on a ring, whether it may control your terminal, to bring that window forward. The lights work without either.
+
+To update, run the same line again. The app never goes online, so it cannot tell you about a new version; GitHub can (Watch → Custom → Releases). `detroit-ring uninstall` puts the app in the Trash and removes its settings, login item and permission.
 
 <details>
 <summary>Homebrew, or by hand</summary>
@@ -29,9 +31,9 @@ brew tap lhysilicon/detroit-ring https://github.com/lhysilicon/detroit-ring
 brew install --cask lhysilicon/detroit-ring/detroit-ring
 ```
 
-By hand: download `DetroitRing.zip` from [Releases](https://github.com/lhysilicon/detroit-ring/releases/latest) and unzip it into Applications. The app is free and not notarized by Apple (that takes a paid account), so a copy downloaded in a browser is blocked the first time. Either allow it in System Settings → Privacy & Security, or run `xattr -dr com.apple.quarantine /Applications/DetroitRing.app`. The two commands above need neither.
+By hand: download `DetroitRing.zip` from [Releases](https://github.com/lhysilicon/detroit-ring/releases/latest) and unzip it into Applications. The app is free and not notarized by Apple (that takes a paid account), so macOS blocks a copy downloaded in a browser. Open it once, then go to System Settings → Privacy & Security within the hour and click Open Anyway; or run `xattr -dr com.apple.quarantine /Applications/DetroitRing.app`. The other two ways need neither. To update, quit it and put the new one in its place.
 
-Homebrew puts the `detroit-ring` command where it puts all others. The one-line install links it into `~/.local/bin`, if that is on your PATH. Otherwise use `/Applications/DetroitRing.app/Contents/MacOS/DetroitRing` in its place (in `~/Applications`, if you may not write to `/Applications`).
+Homebrew updates it with `brew upgrade --cask detroit-ring`, and puts the `detroit-ring` command where it puts all others. The one-line install links it into `~/.local/bin`, if that is on your PATH. Otherwise use `/Applications/DetroitRing.app/Contents/MacOS/DetroitRing` in its place (in `~/Applications`, if you may not write to `/Applications`).
 </details>
 
 ## What the light says
@@ -95,11 +97,11 @@ Drag the strip wherever you like. **Right-click** it for notifications, opening 
 
 | Terminal | What a click brings up |
 |---|---|
-| Terminal, iTerm2, Ghostty | the exact window and tab |
+| Terminal, iTerm2, Ghostty 1.4 or later | the exact window and tab |
 | WezTerm | the exact tab; the exact window too, as long as all of them are on this desktop |
 | kitty | the same, if its config has `allow_remote_control` and `listen_on`; otherwise the app comes forward |
 | tmux in any of these | the exact pane, in the right window |
-| VS Code, Cursor, Zed, JetBrains, Warp, others | the app comes forward; pick the tab yourself |
+| VS Code, Cursor, Zed, JetBrains, Warp, older Ghostty, others | the app comes forward; pick the tab yourself |
 
 Terminal, iTerm2, Ghostty and tmux are tested on GitHub's Macs, WezTerm and kitty by hand on a real one. If a click lands in the wrong place, please say so.
 

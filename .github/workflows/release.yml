@@ -24,11 +24,20 @@ jobs:
       - run: ./build.sh universal
       - run: tests/smoke.sh build/DetroitRing.app
       - run: tests/install.sh build/DetroitRing.zip
+      - name: What is new in it
+        run: |
+          awk -v v="## ${GITHUB_REF_NAME#v}" 'index($0, v) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > build/notes.md
+          grep -q '[^[:space:]]' build/notes.md
+      - name: Where it came from, for `gh attestation verify`
+        uses: actions/attest-build-provenance@v4
+        if: ${{ !github.event.repository.private }}       # not offered for private repositories
+        with:
+          subject-path: build/DetroitRing.zip
+      # everything that can go wrong has had its chance: from here on people get it
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          awk -v v="## ${GITHUB_REF_NAME#v}" 'index($0, v) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > build/notes.md
           gh release create "$GITHUB_REF_NAME" build/DetroitRing.zip build/DetroitRing.zip.sha256 --title "Detroit Ring ${GITHUB_REF_NAME#v}" --notes-file build/notes.md
       - name: Homebrew cask
         run: |
@@ -37,9 +46,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Cask: ${GITHUB_REF_NAME#v}" Casks/detroit-ring.rb
+          git pull --rebase origin main             # in case something was pushed meanwhile
           git push origin main
-      - name: Where the release came from, for `gh attestation verify`
-        uses: actions/attest-build-provenance@v4
-        if: ${{ !github.event.repository.private }}       # not offered for private repositories
-        with:
-          subject-path: build/DetroitRing.zip

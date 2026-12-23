@@ -59,7 +59,7 @@ The limits of that: a job that really waits for something for 30 quiet seconds w
 
 ## What counts as having looked
 
-Clicking the ring, reaching it with ⌃⌥D, or sending that session another message. Also reading it where it is: if its tab is in front for about a second and a half while you are at the keyboard. That last one works in Terminal, iTerm2 and Ghostty, and only once you have allowed Detroit Ring to control them.
+Clicking the ring, reaching it with ⌃⌥D, or sending that session another message. Also reading it where it is: if its tab is in front for about a second and a half while you are at the keyboard. That last one works in Terminal, iTerm2 and Ghostty (1.4 or later), and only once you have allowed Detroit Ring to control them.
 
 ## Finding the window
 
@@ -67,7 +67,7 @@ A click walks up from the session's process through its parents until it reaches
 
 Then, by terminal:
 
-- **Terminal, iTerm2, Ghostty**: asked through AppleScript which window and tab has that device. The window is raised on its own, so the terminal's other windows stay where they are.
+- **Terminal, iTerm2, Ghostty**: asked through AppleScript which window and tab has that device. The window is raised on its own, so the terminal's other windows stay where they are. Ghostty can answer that since 1.4; an older one just comes forward.
 - **WezTerm**: asked through its command-line tool, which can choose a tab but not a window. WezTerm and the system both number windows in the order they were opened, so the third of one is the third of the other. With one of them in the Dock or on another desktop that no longer adds up, and only the app comes forward.
 - **kitty**: asked through `kitten @`, which needs `allow_remote_control` and `listen_on` in its config.
 - **Anything else**: the app is brought forward.
@@ -80,7 +80,7 @@ If there is no window (a session over ssh, or one that lives in the background),
 
 ## What it costs
 
-A turning ring drawn the plain way is thirty new pictures a second for as long as anyone is working. Here each look (state, mark, screen resolution) is drawn once, as one full loop on a single sheet, and Core Animation plays that sheet while the app sleeps. Only changes are drawn live: a fade, the flash of a finished turn, an easter egg, the ring under the pointer.
+A turning ring drawn the plain way is thirty new pictures a second for as long as anyone is working. Here each look (state, mark, screen resolution) is drawn once, as one full loop on a single sheet, and Core Animation plays that sheet while the app sleeps. Only changes are drawn live: a fade, the flash of a finished turn, an easter egg.
 
 Five rings on macOS 26, measured over 20 s in a virtual machine: 0.7% of one core, against 14% for the same rings drawn live. On a real Mac with thirteen sessions, every change and every look at the files included, it averages 2%. Memory is about 50 MB.
 
