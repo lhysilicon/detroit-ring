@@ -75,7 +75,7 @@ enum Processes {
 
     /// The variables that have a use here: where a session's Claude Code lives, and the way to its window. macOS hands over
     /// a program's environment in one piece, and people keep keys in theirs, so everything else in it is skipped.
-    static let wanted: Set<String> = ["CLAUDE_CONFIG_DIR", "PATH", "__CFBundleIdentifier", "TERM_PROGRAM", "SSH_CONNECTION", "TMUX", "TMUX_TMPDIR",
+    static let wanted: Set<String> = ["CLAUDE_CONFIG_DIR", "PATH", "__CFBundleIdentifier", "SSH_CONNECTION", "TMUX", "TMUX_TMPDIR",
                                       "WEZTERM_PANE", "WEZTERM_UNIX_SOCKET", "KITTY_WINDOW_ID", "KITTY_LISTEN_ON"]
 
     /// Executable, arguments and those variables (KERN_PROCARGS2). nil when the process is gone or not ours.

@@ -386,7 +386,7 @@ do {
     equal("own arguments", me?.argv.first, CommandLine.arguments.first)
     check("own environment", me?.env["PATH"] != nil && me?.env["PATH"] == ProcessInfo.processInfo.environment["PATH"])
     // people keep keys in theirs: what has no use here is not even taken along
-    let kept = Set(me?.env.keys.map { $0 } ?? []), known: Set = ["CLAUDE_CONFIG_DIR", "PATH", "__CFBundleIdentifier", "TERM_PROGRAM", "SSH_CONNECTION", "TMUX", "TMUX_TMPDIR",
+    let kept = Set(me?.env.keys.map { $0 } ?? []), known: Set = ["CLAUDE_CONFIG_DIR", "PATH", "__CFBundleIdentifier", "SSH_CONNECTION", "TMUX", "TMUX_TMPDIR",
                                                                 "WEZTERM_PANE", "WEZTERM_UNIX_SOCKET", "KITTY_WINDOW_ID", "KITTY_LISTEN_ON"]
     check("…and nothing else of it", ProcessInfo.processInfo.environment["HOME"] != nil && kept.isSubset(of: known), kept.subtracting(known).sorted().joined(separator: " "))
     check("alive", Processes.alive(getpid()) && !Processes.alive(99_999_999) && !Processes.alive(0))

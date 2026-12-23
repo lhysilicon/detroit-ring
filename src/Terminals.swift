@@ -69,7 +69,7 @@ enum HostFinder {
         return out
     }
 
-    private static let envKeys = ["TERM_PROGRAM", "WEZTERM_PANE", "WEZTERM_UNIX_SOCKET", "KITTY_WINDOW_ID", "KITTY_LISTEN_ON"]
+    private static let envKeys = ["WEZTERM_PANE", "WEZTERM_UNIX_SOCKET", "KITTY_WINDOW_ID", "KITTY_LISTEN_ON"]
 
     /// Walk up from `pid` to the app that owns its window. Runs tmux when there is one: call it off the main thread.
     static func find(pid: Int32, depth: Int = 0) -> Host {
