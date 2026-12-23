@@ -1,0 +1,28 @@
+name: The light was wrong
+description: A ring showed one thing while the session was doing another
+labels: [wrong light]
+body:
+  - type: input
+    id: showed
+    attributes:
+      label: What the ring showed, and what was really going on
+      placeholder: It turned green while a test run was still going in the background
+    validations: { required: true }
+  - type: textarea
+    id: status
+    attributes:
+      label: What `detroit-ring status` prints
+      description: Best while the light is still wrong. It names folders and programs, but has no titles, messages or whole commands in it. Change the names if you like.
+      render: text
+    validations: { required: true }
+  - type: textarea
+    id: background
+    attributes:
+      label: Subagents or background commands that were running, if any
+      description: A ring that stays blue for too long is mostly about one command. Rest the pointer on the ring to see which; leave out anything private.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: detroit-ring 2.0.0, Claude Code 2.1.300, macOS 26.2
+    validations: { required: true }

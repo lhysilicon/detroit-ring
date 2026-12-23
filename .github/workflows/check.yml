@@ -1,0 +1,41 @@
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: which machines, as a JSON list
+        default: '["macos-15", "macos-26", "macos-15-intel"]'
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os || '["macos-15", "macos-26", "macos-15-intel"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tests
+        run: tests/run.sh
+      - name: Build
+        run: SYMBOLS=1 ./build.sh universal
+      # not on GitHub's Intel Macs: their virtual graphics card crashes any SwiftUI Canvas, one plain circle included
+      - name: Start it on a real desktop
+        if: ${{ !endsWith(matrix.os, '-intel') }}
+        run: HANDS=1 SAMPLE=1 tests/smoke.sh build/DetroitRing.app
+      - name: Install it, update it, remove it
+        if: ${{ !endsWith(matrix.os, '-intel') }}
+        run: tests/install.sh build/DetroitRing.zip
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screen-${{ matrix.os }}
+          path: |
+            build/smoke/
+            build/*.png
+          if-no-files-found: ignore

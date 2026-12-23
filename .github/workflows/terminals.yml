@@ -1,0 +1,50 @@
+# Jumps to windows and tabs in real terminals, and checks where they landed. Run by hand after touching Terminals.swift.
+name: terminals
+on:
+  workflow_dispatch:
+    inputs:
+      terminals:
+        description: which ones
+        default: terminal iterm ghostty tmux
+permissions:
+  contents: read
+jobs:
+  jump:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./build.sh
+      - name: Install the terminals
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          for t in ${{ inputs.terminals }}; do
+            case $t in
+              iterm) brew install --cask iterm2 ;;
+              ghostty|wezterm|kitty) brew install --cask $t ;;
+              tmux) brew install tmux ;;
+            esac
+          done
+          # nobody is here to answer first-launch questions
+          xattr -dr com.apple.quarantine /Applications/{iTerm,Ghostty,WezTerm,kitty}.app 2>/dev/null || true
+      # Nobody can click "Allow" here either. This machine may already control the Finder and is thrown away afterwards:
+      # give the terminals the same entry.
+      - name: Allow the test to talk to the terminals
+        run: |
+          db="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
+          all=$(sudo sqlite3 "$db" "SELECT group_concat(name, ',') FROM pragma_table_info('access')")
+          for id in com.apple.Terminal com.googlecode.iterm2 com.mitchellh.ghostty; do
+            new=${all/indirect_object_identifier,/"'$id',"}
+            new=${new/indirect_object_code_identity,/NULL,}
+            sudo sqlite3 "$db" "INSERT OR REPLACE INTO access ($all) SELECT $new FROM access WHERE service = 'kTCCServiceAppleEvents' AND indirect_object_identifier = 'com.apple.finder'"
+          done
+          sudo sqlite3 "$db" "SELECT client, auth_value, indirect_object_identifier FROM access WHERE service = 'kTCCServiceAppleEvents'"
+          sudo pkill tccd || true
+      - name: Jump
+        run: tests/terminals.sh build/DetroitRing.app ${{ inputs.terminals }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: terminals
+          path: build/terminals/
+          if-no-files-found: ignore

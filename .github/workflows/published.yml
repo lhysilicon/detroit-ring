@@ -1,0 +1,38 @@
+# After a release: every way to install it that the README offers, word for word, on clean Macs.
+name: published
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {way: line, os: macos-26}
+          - {way: line, os: macos-15}
+          - {way: line, os: macos-15-intel}
+          - {way: homebrew, os: macos-26}
+          - {way: hand, os: macos-26}
+          - {way: source, os: macos-15}
+    name: ${{ matrix.way }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - run: tests/published.sh ${{ matrix.way }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.way }}-${{ matrix.os }}
+          path: build/published/*.png
+          if-no-files-found: ignore

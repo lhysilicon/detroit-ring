@@ -1,221 +1,133 @@
-<div align="center">
+<h1 align="center">Detroit Ring</h1>
 
-<img src="docs/icon.png" width="120" alt="Detroit Ring icon" />
+<p align="center">
+  A ring of light for every Claude Code session, after the android LED in <i>Detroit: Become Human</i>.<br>
+  <b>Green means the work is really done, not just the reply.</b>
+</p>
 
-# Detroit Ring
+<p align="center">
+  <img src="docs/demo.webp" width="800" alt="A reply ends while two subagents are still working: the ring stays blue. When they are done it turns green. Another ring turns amber; a click brings exactly that terminal window forward.">
+</p>
 
-**A status ring for [Claude Code](https://github.com/anthropics/claude-code), styled after the android LED from _Detroit: Become Human_.**
+<p align="center">
+  macOS 13 or later, Apple silicon and Intel · no hooks, no config changes, no network · <a href="README.zh-CN.md">中文</a>
+</p>
 
-It puts a small glowing ring on your desktop, one per Claude Code session. Blue while it's
-working, amber when it's waiting on you, green when it's finished. Glance over, know where things
-stand, get back to whatever you were doing.
-
-Native macOS app. No Electron, no menu-bar icon, no browser tab.
-
-![macOS](https://img.shields.io/badge/macOS-13%2B%20·%20Apple%20Silicon-000000?logo=apple&logoColor=white)
-![Swift](https://img.shields.io/badge/Swift-AppKit%20%2B%20SwiftUI-F05138?logo=swift&logoColor=white)
-![Claude Code](https://img.shields.io/badge/for-Claude%20Code-D97757)
-![License](https://img.shields.io/badge/license-MIT-blue)
-
-<img src="docs/demo-states.gif" width="420" alt="Detroit Ring cycling through working, waiting, done, error and idle states" />
-
-</div>
-
----
-
-## What it's for
-
-You kick off a long task in Claude Code and switch to something else. The annoying part is not
-knowing what happened while you were away: still grinding, blocked on a prompt, or done ages ago?
-
-Detroit Ring sits in the corner of your screen and answers that without you opening the terminal.
-The color and motion are the status, copied from the temple LED the androids wear in the game:
-
-- 🔵 blue, spinning — working
-- 🟡 amber — waiting for you
-- 🟢 green, pulsing — just finished
-
-When real work wraps up it also fires a quiet macOS notification, so you'll know even if you're in
-another app. The ring holds green for a few minutes and then settles into a dim standby glow.
-
-## Features
-
-- Five states (working / waiting / done / error / idle), each its own color and motion.
-- One ring per live session. Three sessions running means three rings stacked in the capsule,
-  each tracking its own.
-- Drag the capsule wherever you want. It defaults to the top-right, remembers where you put it,
-  and stays clamped on-screen.
-- A done notification fires only after real work finishes (at least 15s of actual work, waiting
-  time excluded), so short prompts don't spam you.
-- **Background tasks can't fake a finish.** If Claude kicked off a shell that's still running — a
-  build, a test suite, a deploy — the ring stays blue until that shell actually exits, even after
-  the conversation turn ends. The done green (and its notification) only land when the work is
-  really over. Corollary: a long-lived dev server Claude started keeps the ring honestly "working"
-  until you stop it.
-- Runs as an `LSUIElement` agent: no Dock icon, no menu-bar item, no window chrome. The capsule
-  hides itself when no session is live; an open-but-idle session keeps a dim ring.
-- The ring is drawn analytically with no random jitter, so it's deterministic and stays crisp at
-  any size.
-- Eleven hidden _Detroit_ easter eggs that drift across the ring now and then while it works (see
-  below). Off with a right-click if you'd rather not.
-- Driven by Claude Code's hooks plus one local process check. No network, no API keys, no
-  privileges: the app watches a small folder of state files the hooks write, and each UI tick it
-  takes one snapshot of local process metadata to see whether a Claude-spawned shell is still alive.
-- Reversible: three install scripts, three matching uninstall steps, nothing it can't undo.
-
-## The five states
-
-<table>
-<tr>
-<td align="center"><img src="docs/state-working.png" width="120" alt="Working state: blue rotating ring"/><br/><b>Working</b><br/><sub>blue, rotating segments</sub></td>
-<td align="center"><img src="docs/state-waiting.png" width="120" alt="Waiting state: amber ring"/><br/><b>Waiting for you</b><br/><sub>amber sweep</sub></td>
-<td align="center"><img src="docs/state-done.png" width="120" alt="Done state: green ring"/><br/><b>Done</b><br/><sub>green pulse, then standby</sub></td>
-<td align="center"><img src="docs/state-error.png" width="120" alt="Error state: red ring"/><br/><b>Error</b><br/><sub>red, softened</sub></td>
-<td align="center"><img src="docs/state-idle.png" width="120" alt="Idle state: dim blue ring"/><br/><b>Idle</b><br/><sub>dim standby</sub></td>
-</tr>
-</table>
-
-> The capsule with a few live rings:
->
-> <img src="docs/hero-strip.png" width="170" alt="Detroit Ring capsule with multiple stacked rings" />
-
-## Easter eggs
-
-Once in a while, an ambient _Detroit: Become Human_ moment plays over a working ring: a deviant
-glitch, a flash of **rA9**, Connor's coin flip, Markus's paint sweep, Kara's guardian light, a
-salvo when everything finishes, some Detroit snow. They're occasional, never override a real
-status, and you can turn them off from the right-click menu.
-
-<img src="docs/demo-eggs.gif" width="360" alt="Easter egg montage: deviant glitch, rA9, done salvo and Detroit snow" />
-
-<table>
-<tr>
-<td align="center"><img src="docs/egg-glitch.png" width="110" alt="Deviant glitch effect"/><br/><sub>Deviant glitch</sub></td>
-<td align="center"><img src="docs/egg-ra9.png" width="110" alt="rA9 reveal"/><br/><sub>rA9</sub></td>
-<td align="center"><img src="docs/egg-salvo.png" width="110" alt="Done celebration salvo"/><br/><sub>Done salvo</sub></td>
-<td align="center"><img src="docs/egg-scan.png" width="110" alt="Preconstruction scan"/><br/><sub>Preconstruction scan</sub></td>
-</tr>
-<tr>
-<td align="center"><img src="docs/egg-coin.png" width="110" alt="Connor coin flip"/><br/><sub>Coin flip</sub></td>
-<td align="center"><img src="docs/egg-paint.png" width="110" alt="Markus paint sweep"/><br/><sub>Paint sweep</sub></td>
-<td align="center"><img src="docs/egg-companion.png" width="110" alt="Kara companion light"/><br/><sub>Companion light</sub></td>
-<td align="center"><img src="docs/egg-snow.png" width="110" alt="Detroit snow"/><br/><sub>Detroit snow</sub></td>
-</tr>
-</table>
-
-<sub>Right-click the ring to toggle the easter eggs or preview one.</sub>
-
-## Install
-
-You'll need macOS 13+ on Apple Silicon, [Claude Code](https://github.com/anthropics/claude-code),
-and the Swift toolchain (run `xcode-select --install` if you don't have it). Python 3 already
-ships with macOS.
-
-```bash
-git clone https://github.com/lhysilicon/detroit-ring.git
-cd detroit-ring
-
-# 1. compile, self-test, bundle, and install the .app into ~/Applications
-#    (this also drops the hook emitter into ~/.claude/ring/)
-./build.sh
-
-# 2. wire the ring into your Claude Code hooks
-#    run it once without --apply first to preview the change; your settings.json isn't touched
-python3 apply_hooks.py            # writes settings.staging.json so you can diff it
-python3 apply_hooks.py --apply    # applies it, backing up the original first
-
-# 3. start it at login and keep it running
-./install_launchagent.sh
+```sh
+curl -fsSL https://raw.githubusercontent.com/lhysilicon/detroit-ring/main/install.sh | bash
 ```
 
-Open a new Claude Code session and the ring shows up.
+That is the whole setup: one app, and a `detroit-ring` command. Sessions that are already running get their rings at once, because Claude Code keeps a status file for each of them and the ring only has to read it.
 
-Exact state semantics, timings, the background-shell probe, and troubleshooting live in the
-**[manual](docs/MANUAL.md)**.
+macOS will ask whether Detroit Ring may send notifications and, at your first click on a ring, whether it may control your terminal, to bring that window forward. The lights work without either. `detroit-ring uninstall` puts the app in the Trash and removes its settings, login item and permission.
 
-It's an ad-hoc signed local build, so the first launch may need a right-click → **Open**, or
-**System Settings → Privacy & Security → Open Anyway**.
+<details>
+<summary>Homebrew, or by hand</summary>
 
-### What each script touches
-
-| Script | What it does | Touches |
-|---|---|---|
-| `build.sh` | Compiles the app, runs the self-test, builds and signs the `.app`, copies the hook emitter | `~/Applications`, `~/.claude/ring/` |
-| `apply_hooks.py` | Appends the ring hooks to your `settings.json`. Existing hooks are kept, it's idempotent, and it backs up first | `~/.claude/settings.json` |
-| `install_launchagent.sh` | Generates and loads a LaunchAgent so the app starts at login | `~/Library/LaunchAgents/` |
-
-## How it works
-
-```
-Claude Code hooks ──▶ ring-emit ──▶ ~/.claude/ring/sessions/<id>.json ──▶ DetroitRing.app ──▶ 🟢
-   (lifecycle)        (tiny py)        (one file per live session)         (SwiftUI ring)
+```sh
+brew tap lhysilicon/detroit-ring https://github.com/lhysilicon/detroit-ring
+brew install --cask detroit-ring
 ```
 
-Every Claude Code lifecycle event (`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `Stop`,
-`Notification`, `SessionEnd`, `PostToolUseFailure`) runs `ring-emit`, a small Python script that
-writes a JSON state file for the session and exits. It prints nothing and never blocks the agent.
+By hand: download `DetroitRing.zip` from [Releases](https://github.com/lhysilicon/detroit-ring/releases/latest) and unzip it into Applications. The app is free and not notarized by Apple (that takes a paid account), so a copy downloaded in a browser is blocked the first time. Either allow it in System Settings → Privacy & Security, or run `xattr -dr com.apple.quarantine /Applications/DetroitRing.app`. The two commands above need neither.
 
-`DetroitRing.app` watches that folder, keeps one ring per live session, and draws the capsule. The
-ring is a pure function of `(state, time)` with no randomness, so an off-screen render comes out
-byte-for-byte identical to the live one, which is how the visuals get unit-tested.
+Homebrew puts the `detroit-ring` command where it puts all others. The one-line install links it into `~/.local/bin`, if that is on your PATH. Otherwise use `/Applications/DetroitRing.app/Contents/MacOS/DetroitRing` in its place (in `~/Applications`, if you may not write to `/Applications`).
+</details>
 
-Headless `claude -p` calls (pipelines, automation) are detected and skipped, so only the
-interactive sessions you're actually watching get a ring.
+## What the light says
 
-Hooks alone can't tell when a *background* task ends — Claude Code sends its turn-end event even
-while a shell it spawned is still running. So the app cross-checks the process table: one
-`sysctl` snapshot per UI tick, matching only direct children of a live session that carry Claude
-Code's shell-wrapper fingerprint in their command line (never environment blocks). While such a
-shell is alive, a "done"/"idle" state is displayed as working; waiting and error are never
-overridden — if Claude needs you, that always wins. The check reads local process metadata and
-inspects command lines only for your own sessions' direct children; nothing else is examined,
-and no extra permissions are needed.
+| | The light | What it means |
+|:-:|---|---|
+| <img src="docs/ring-working.webp" width="56" alt="blue ring, turning"> | **Blue, turning** | Working. |
+| <img src="docs/ring-lights.webp" width="56" alt="blue ring with two small lights circling it"> | **Blue, with small lights around it** | Working, with a small light for each subagent and, once the reply is over, for each background command; up to six. Claude may have finished talking; the work has not finished. |
+| <img src="docs/ring-waiting.webp" width="56" alt="amber ring"> | **Amber** | Waiting for you: a permission, a question, a plan to approve. |
+| <img src="docs/ring-done.webp" width="56" alt="green ring"> | **Green** | Done, background work included. It stays on until you have looked. |
+| <img src="docs/ring-error.webp" width="56" alt="red ring"> | **Red** | Stopped by an API error. It stays on too. |
+| <img src="docs/ring-idle.webp" width="56" alt="dim blue ring"> | **Dim** | At rest, and nothing new to see. |
 
-It's about 2.4k lines of Swift plus the Python emitter, system frameworks only, no third-party
-dependencies and nothing talking to the network.
+In the game the light is only ever blue, yellow or red. Green is our addition: somebody had to tell you it is over.
 
-## Configuration
+## Why "really done" matters
 
-Right-click the ring:
+Claude Code often stops talking while the subagents and commands it started are still running. A light that follows the conversation turns green right then, and you come back to work that is not there yet.
 
-- **Hide all terminal windows** / **Show all terminal windows**
-- **Easter eggs** — turn the ambient effects on or off
-- **Preview an Easter egg** — fire one right now
-- **Reset position** — move the capsule back to the top-right
-- **Quit**
+How often does that happen to you? This reads the transcripts on your Mac and counts:
 
-Left-click a ring to raise its terminal window.
+```console
+$ detroit-ring audit
+Your last 7 days of Claude Code, read on this Mac and nowhere else:
 
-## Uninstall
+     552   times Claude stopped talking
+     386   times the work was not over: something was still running in the background (69%)
+   8 min   is how much longer it typically took
+   9 min   is how long a finished session typically waited for you
 
-```bash
-./install_launchagent.sh uninstall            # stop and remove the LaunchAgent
-rm -rf ~/Applications/DetroitRing.app          # remove the app
-rm -rf ~/.claude/ring                          # remove the emitter and state files
-cp settings.json.pre-ring-bak ~/.claude/settings.json   # restore your original hooks
+A light that turns green when the talking stops would have been wrong 386 times. This one waits.
 ```
 
-`settings.json.pre-ring-bak` is the backup `apply_hooks.py --apply` saved before it touched
-anything. If you'd rather not do a full restore, just delete the `ring-emit` lines it added.
+One real week of heavy use; yours will differ. File watchers and `npm run dev` do not count, nor does anything that was stopped before it finished.
 
-## Development
+A dev server left running does not keep the ring blue for ever. Once it has done nothing but listen on its port for half a minute, the ring turns green and keeps one small light, and the card says `Still up: npm run dev (port 5173)`.
 
-```bash
-swiftc -O src/Ring.swift src/AppCore.swift src/main.swift -o /tmp/dr && /tmp/dr --selftest
+## Getting around
+
+**Click a ring** and that session's window comes forward, ready to type in. Only that one, not every window of your terminal.
+
+**Press ⌃⌥D** to go to whoever needs you next: first the one that has waited longest for an answer, then errors, then results you have not seen. Press again for the next. When nobody needs you, every ring says its name:
+
+<p align="center"><img src="docs/names.webp" width="440" alt="Every ring with its session's title and state beside it"></p>
+
+**Rest the pointer on a ring** for the line you would have switched windows to read: what it wants to run, what it asked, or how it ended.
+
+<p align="center"><img src="docs/cards.webp" width="720" alt="Three cards: a command waiting for permission, a question, and the last line of a finished session"></p>
+
+**Give anything a ring.** Blue while it runs, green if it worked, red if it did not:
+
+```sh
+detroit-ring run make test
+detroit-ring set backup working "Nightly backup"   # in a script; at the end: set backup done
+detroit-ring next                                  # the same as ⌃⌥D, for a key of your own
 ```
 
-The self-test covers the state-machine reducer, the display logic, session eviction, and a
-determinism check (same time in, identical pixels out). `tools/inspect.swift` renders every state
-and easter egg to PNGs for eyeballing, and `tools/test_emit.py` covers the emitter's logic.
+Drag the strip wherever you like. **Right-click** it for notifications, opening at login, hiding titles while you share your screen, and hiding or showing all terminal windows. If you know the game, leave the easter eggs on.
 
-## Disclaimer
+## Where a click lands
 
-Unofficial fan project. _Detroit: Become Human_ is a trademark of Quantic Dream; this isn't
-affiliated with, endorsed by, or sponsored by Quantic Dream or Sony Interactive Entertainment. The
-ring is an original recreation inspired by the game's LED and ships none of the game's assets.
-Claude Code is a product of Anthropic, and this is a community tool, not affiliated with them
-either.
+| Terminal | What a click brings up |
+|---|---|
+| Terminal, iTerm2, Ghostty | the exact window and tab |
+| WezTerm | the exact tab; the exact window too, as long as all of them are on this desktop |
+| kitty | the same, if its config has `allow_remote_control` and `listen_on`; otherwise the app comes forward |
+| tmux in any of these | the exact pane, in the right window |
+| VS Code, Cursor, Zed, JetBrains, Warp, others | the app comes forward; pick the tab yourself |
 
-## License
+Terminal, iTerm2, Ghostty and tmux are tested on GitHub's Macs, WezTerm and kitty by hand on a real one. If a click lands in the wrong place, please say so.
 
-[MIT](LICENSE).
+If you told macOS that Detroit Ring may not control your terminal, the card says where to change that.
+
+## What it reads and what it leaves alone
+
+- It reads the status files Claude Code keeps in `~/.claude/sessions`, and the end of a session's transcript for its title and last line. A status it does not know is checked against `claude agents --json`; if that does not help, the ring goes dim and the card says why.
+- It changes nothing of Claude Code's: no hooks, no `settings.json`, no wrapper around `claude`.
+- It never goes online. There is no networking code in it, and no telemetry.
+- It costs next to nothing: five turning rings take about 1% of one processor core, because each turn is drawn once and then played by the system.
+- It needs Claude Code 2.1.145 or later (May 2026).
+- Sessions run by scripts (`claude -p`, the SDK) and sessions inside other sessions get no ring.
+- `detroit-ring uninstall` removes the app, its settings, its login item and its permission. (Installed with Homebrew? It does the rest and leaves the app to `brew uninstall`.)
+
+## Building it yourself
+
+The command-line tools are enough; there are no dependencies.
+
+```sh
+git clone https://github.com/lhysilicon/detroit-ring && cd detroit-ring
+tests/run.sh && ./build.sh install
+```
+
+The Intel half of the app passes the same tests, but has not been seen on a real Intel Mac's screen yet.
+
+[How it works](docs/HOW-IT-WORKS.md) explains each decision, the ring files, and where to change what. Issues and pull requests are welcome, above all "the light was wrong": attach the output of `detroit-ring status`. It names folders and programs, but holds no titles, messages or whole command lines.
+
+## Credits
+
+A fan project, drawn from scratch: no assets from the game. "Detroit: Become Human" is a trademark of Sony Interactive Entertainment Europe. Not affiliated with or endorsed by Sony, Quantic Dream or Anthropic. [MIT licence](LICENSE).

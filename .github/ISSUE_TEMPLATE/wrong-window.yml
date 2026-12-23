@@ -1,0 +1,27 @@
+name: A click went to the wrong place
+description: The wrong window or tab came forward, or none at all
+labels: [wrong window]
+body:
+  - type: input
+    id: terminal
+    attributes:
+      label: Which terminal, and is there a tmux in between?
+      placeholder: WezTerm 20260801, no tmux
+    validations: { required: true }
+  - type: input
+    id: happened
+    attributes:
+      label: What came forward instead
+    validations: { required: true }
+  - type: textarea
+    id: jump
+    attributes:
+      label: What `detroit-ring jump <pid>` prints
+      description: "`detroit-ring status` lists the process id of every session. The command does what a click does and says how far it got."
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: detroit-ring 2.0.0, macOS 26.2
+    validations: { required: true }
