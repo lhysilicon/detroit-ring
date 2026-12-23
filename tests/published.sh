@@ -47,10 +47,14 @@ gone() {
 
 case $way in
 line)
-  says curl
+  echo "== counting without installing"
+  says 'curl .*/audit.sh' | tee "$out/audit.txt"; grep -q 'Claude Code turns\|times Claude stopped talking' "$out/audit.txt" || fail "it did not count"
+  gone
+  echo "== the installer"
+  says 'curl .*/install.sh'
   look /Applications/DetroitRing.app; before=$(running)
   echo "== the same line again: an update"
-  says curl
+  says 'curl .*/install.sh'
   look /Applications/DetroitRing.app
   ! draws || [ "$(running)" != "$before" ] || fail "the old copy is still running"
   if command -v detroit-ring; then detroit-ring uninstall; else "$app/Contents/MacOS/DetroitRing" uninstall; fi
