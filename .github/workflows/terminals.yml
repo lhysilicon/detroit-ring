@@ -4,13 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       terminals:
-        description: which ones
+        description: which ones; or `screen`, to record the picture of a real screen
         default: terminal iterm ghostty tmux
+      machine:
+        description: on which of GitHub's Macs
+        default: macos-26
 permissions:
   contents: read
 jobs:
   jump:
-    runs-on: macos-26
+    runs-on: ${{ inputs.machine }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -30,10 +33,16 @@ jobs:
       - name: Allow the test to talk to the terminals
         run: tests/allow.sh com.apple.Terminal com.googlecode.iterm2 com.mitchellh.ghostty
       - name: Jump
+        if: ${{ inputs.terminals != 'screen' }}
         run: tests/terminals.sh build/DetroitRing.app ${{ inputs.terminals }}
+      - name: Record the real screen for the README
+        if: ${{ inputs.terminals == 'screen' }}
+        run: tools/screen.sh build/DetroitRing.app
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: terminals
-          path: build/terminals/
+          path: |
+            build/terminals/
+            build/screen/
           if-no-files-found: ignore
