@@ -152,21 +152,35 @@ func facts(_ s: RingState, _ title: String, _ folder: String, _ change: (inout C
             StripPicture(rings: rings, t: 5)
         }
     }, dir + "/names.png")
-    // the picture a link to the repository shows (Settings → Social preview)
-    save(ZStack {
-        LinearGradient(colors: [Color.hex(0x0C1218), Color.hex(0x131D27)], startPoint: .top, endPoint: .bottom)
-        RadialGradient(colors: [Color.hex(0x1D4E79).opacity(0.5), .clear], center: UnitPoint(x: 0.5, y: 0.3), startRadius: 10, endRadius: 330)
-        VStack(spacing: 34) {
-            HStack(spacing: 40) {
-                ForEach(Array([ring("a", .working, satellites: 2), ring("b", .waiting), ring("c", .done)].enumerated()), id: \.offset) { RingFrame(ring: $0.element, t: 5).scaleEffect(2.5).frame(width: 110, height: 110) }
-            }
-            VStack(spacing: 8) {
-                Text("Detroit Ring").font(.system(size: 40, weight: .bold)).foregroundColor(.white)
-                Text(L("The android LED for your Claude Code sessions.\nGreen means the work is really done.", "仿生人的那圈灯，亮在你的每个 Claude Code 会话上。\n绿灯就是真的做完了。"))
-                    .font(.system(size: 19)).foregroundColor(.white.opacity(0.8)).multilineTextAlignment(.center).lineSpacing(4)
-            }
+    // the picture a link to the repository shows (Settings → Social preview): the numbers are the README's, and the strip is
+    // where it is on a real screen
+    func count(_ n: String, _ what: String, _ c: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(n).font(.system(size: 58, weight: .bold)).foregroundColor(c)
+            Text(what).font(.system(size: 22, weight: .semibold)).foregroundColor(.white.opacity(0.92))
         }
-    }.frame(width: 640, height: 320), dir + "/social.png")
+    }
+    save(ZStack(alignment: .topLeading) {
+        LinearGradient(colors: [Color.hex(0x0C1218), Color.hex(0x131D27)], startPoint: .top, endPoint: .bottom)
+        RadialGradient(colors: [Color.hex(0x1D5A8F).opacity(0.75), .clear], center: UnitPoint(x: 0.86, y: 0.30), startRadius: 10, endRadius: 330)
+        HStack(spacing: 17) {
+            Spacer()
+            Image(systemName: "magnifyingglass"); Image(systemName: "switch.2"); Text("16:48")
+        }
+        .font(.system(size: 15, weight: .medium)).foregroundColor(.white.opacity(0.8)).padding(.horizontal, 22)
+        .frame(width: 640, height: 32).background(Color.white.opacity(0.09))
+        FilmStrip(rings: [ring("a", .working, satellites: 2), ring("b", .waiting), ring("c", .done)], t: 5)
+            .scaleEffect(2.1, anchor: .topTrailing).frame(width: 640 - 24, height: 320, alignment: .topTrailing).offset(y: 48)
+        VStack(alignment: .leading, spacing: 10) {
+            count("552", L("times Claude stopped talking.", "次，Claude 说完了话。"), .white)
+            count("386", L("times the work wasn't over.", "次，活其实还没完。"), Color.hex(0x5BB6FF))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(L("Detroit Ring waits until it is.", "底特律圆环会等到真做完。")).font(.system(size: 17, weight: .semibold)).foregroundColor(.white.opacity(0.92))
+                Text(L("A ring for every Claude Code session, at the edge of your Mac's screen.", "贴在 Mac 屏幕边上，每个 Claude Code 会话一个环。")).font(.system(size: 12.5)).foregroundColor(.white.opacity(0.62))
+                Text(L("One heavy user's week. It counts stops, not tasks. A fan project.", "一位重度用户的一周，数的是停下的次数，不是任务数。爱好者作品。")).font(.system(size: 12.5)).foregroundColor(.white.opacity(0.45))
+            }.padding(.top, 2)
+        }.padding(.leading, 40).padding(.top, 46)
+    }.frame(width: 640, height: 320).clipped(), dir + "/social.png")
 }
 
 // MARK: - Command line
@@ -183,7 +197,7 @@ MainActor.assumeIsolated {
     switch args[0] {
     case "sheet": sheet(dir)
     case "stills": stills(dir)
-    case "demo": demo(dir, times: every(Demo.length, fps: 20))
+    case "demo": demo(dir, times: every(Demo.length, fps: Demo.fps))
     case "working", "lights", "waiting", "done", "error", "idle": tile(dir, args[0], times: every(5.6, fps: 20))
     default: print("unknown: \(args[0])"); exit(64)
     }
